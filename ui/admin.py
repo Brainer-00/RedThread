@@ -113,13 +113,13 @@ def manage_credentials():
         if st.checkbox('Reveal current API keys',key='_reveal_api'):
             if authorized():
                 for (label,name,_),value in zip(PROVIDERS,current):
-                    if name.endswith('_KEY'):
+                    if '_API_KEY' in name:
                         st.caption(label)
                         st.code(value or 'Not configured',language=None)
         with st.form('provider_settings',clear_on_submit=True):
             changes={}
             for (label,name,_),value in zip(PROVIDERS,current):
-                if name.endswith('_KEY'):
+                if '_API_KEY' in name:
                     changes[name]=st.text_input(label,type='password',placeholder='Configured' if value else 'Not configured')
                 else:
                     changes[name]=st.text_input(label,value=value)
@@ -155,8 +155,7 @@ def render():
                 if '_admin_proof' in st.session_state:
                     st.session_state.pop('_admin_proof',None)
                     st.session_state.pop('_admin_expiry',None)
-                    st.session_state.pop('result',None)
-                    st.session_state.pop('ai_notes',None)
+                    st.session_state.pop('_reveal_api',None)
                 with st.form('admin_login',clear_on_submit=True):
                     st.text_input('Admin password',type='password',key='_admin_input',placeholder='Enter your administrator password')
                     st.form_submit_button('Sign in',on_click=login,use_container_width=True)
