@@ -6,6 +6,7 @@ import requests
 BASE_URL='https://api.apinex.bond/v1'
 DEFAULT_MODEL='free/gemini-4-hydrogen'
 SECOND_MODEL='free/glm-5.3-flash'
+AI_TIMEOUT=(10,120)  # connection / read inactivity, in seconds
 
 def chat(key, model, instructions, content, max_tokens=1800):
     if not key: raise ValueError('Enter an APINex API key.')
@@ -13,7 +14,7 @@ def chat(key, model, instructions, content, max_tokens=1800):
     response=requests.post(BASE_URL+'/chat/completions',
         headers={'Authorization':'Bearer '+key},
         json={'model':model,'messages':[{'role':'system','content':instructions},
-          {'role':'user','content':content}],'max_tokens':max_tokens,'stream':False},timeout=(8,35))
+          {'role':'user','content':content}],'max_tokens':max_tokens,'stream':False},timeout=AI_TIMEOUT)
     response.raise_for_status()
     result=response.json()['choices'][0]['message']['content']
     if not isinstance(result,str) or not result.strip(): raise ValueError('Model returned no text.')
@@ -35,7 +36,7 @@ def routed_chat(key, model, instructions, content, max_tokens=1800, fallback=Non
             return value,m
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError) as exc:
             error=exc
-            if notify: notify('AI route unavailable · '+m)
+            if notify: notify(('AI request timed out · ' if isinstance(exc,requests.Timeout) else 'AI route unavailable · ')+m)
     if error: raise error
     raise ValueError('No configured AI route.')
 

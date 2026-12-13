@@ -8,6 +8,7 @@ from investigation import investigate, transcribe, assessment
 from ui.graph import draw, label, COLORS
 from ai_client import DEFAULT_MODEL, check_connection, interpretation
 from ui.evidence import show_source
+from ui.progress import InvestigationActivity
 from sources import source_link
 from ui.admin import render as admin_login, authorized
 
@@ -73,29 +74,27 @@ def intake(fire,gem,model,vt,second,second_model):
     with c2:
         ai=st.toggle('Use AI for evidence extraction',value=False,disabled=not bool(gem),key='ai_admin' if authorized() else 'ai_public',help='The redacted evidence text and public excerpts will be sent to APINex and its model provider if enabled.')
         reputation=st.toggle('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),key='rep_admin' if authorized() else 'rep_public',help='Sends only the supplied public domain to VirusTotal.')
+    activity=None
     if st.button('Investigate',type='primary',use_container_width=True):
+        activity=InvestigationActivity()
         try:
-            with st.status('Starting investigation',expanded=True) as activity:
-                found=st.empty()
-                discovered=[]
-                def progress(message,source=None):
-                    activity.update(label=message)
-                    if source:
-                        discovered.append(source)
-                        with found.container():
-                            st.caption(str(len(discovered))+' source results found so far')
-                            for row in discovered[-6:]:
-                                st.text((urlsplit(row.source).hostname or 'Public source')+' / '+row.title[:100])
-                    else: st.caption(message)
-                live=authorized()
-                result=investigate(story,domain,fire if live else '',gem if live and ai else '',model,bool(live and fire and research),bool(live and fire and reddit),vt if live and reputation else '',second if live and ai else '',second_model,progress)
-                activity.update(label='Evidence collected · building knowledge graph',state='complete',expanded=False)
+            live=authorized()
+            result=investigate(story,domain,fire if live else '',gem if live and ai else '',model,
+                               bool(live and fire and research),bool(live and fire and reddit),
+                               vt if live and reputation else '',second if live and ai else '',second_model,activity.update)
             st.session_state.result=result
             st.session_state.pop('ai_notes',None)
             st.session_state.case_revision=st.session_state.get('case_revision',0)+1
-        except ValueError as exc: st.error(str(exc))
-        except Exception: st.error('Investigation could not finish. Check the service settings and try again.')
-    return st.session_state.get('result')
+        except ValueError as exc:
+            activity.fail()
+            st.error(str(exc))
+            activity=None
+        except Exception:
+            activity.fail()
+            st.error('Investigation could not finish. Check the service settings and try again.')
+            activity=None
+    return st.session_state.get('result'),activity
+
 
 def render():
     st.set_page_config(page_title='RedThread',layout='wide',initial_sidebar_state='expanded')
@@ -106,8 +105,9 @@ def render():
     with st.sidebar:
         st.divider()
         st.caption('Public reports and extracted claims are not proof. RedThread does not identify or track private individuals.')
+    activity=None
     if mode=='Investigation':
-        result=intake(fire,gem,model,vt,second,second_model)
+        result,activity=intake(fire,gem,model,vt,second,second_model)
         if result is None:
             st.divider()
             st.subheader('Investigation results')
@@ -136,6 +136,7 @@ def render():
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     graph,derived=infer(base); finding=assessment(graph,case_id)
+    if activity: activity.finish()
     associations=list(graph.subject_objects(N.possibleAssociation))
     st.divider()
     st.subheader('Case analysis')

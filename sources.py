@@ -38,7 +38,7 @@ def search(query, api_key, reddit=False, limit=8):
     headers = {'Authorization': 'Bearer ' + api_key} if api_key else {}
     # Search snippets only: avoids scraping private content, keeps payload and costs small.
     response = requests.post('https://api.firecrawl.dev/v2/search', headers=headers,
-        json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}]}, timeout=35)
+        json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}]}, timeout=(10,75))
     response.raise_for_status(); payload = response.json()
     if not payload.get('success'): raise ValueError('Search provider returned an error.')
     results = payload.get('data', {}).get('web', [])
@@ -100,8 +100,8 @@ def read_public_source(report, api_key, blocked=()):
     if not api_key or not source_link(report.source,blocked): return report
     response=requests.post('https://api.firecrawl.dev/v2/scrape',
         headers={'Authorization':'Bearer '+api_key},
-        json={'url':report.source,'formats':['markdown'],'onlyMainContent':True,'timeout':18000},
-        timeout=(6,25))
+        json={'url':report.source,'formats':['markdown'],'onlyMainContent':True,'timeout':50000},
+        timeout=(10,65))
     response.raise_for_status()
     payload=response.json()
     if not payload.get('success'): return report

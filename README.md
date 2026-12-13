@@ -29,7 +29,7 @@ No keys are committed or required for local text analysis. Do not upload private
 
 ## AI gateway
 
-Gemini 4 Hydrogen handles submitted evidence; GLM-5.3 Flash is the preferred public-excerpt and explanation model. Both support vision according to the APINex catalog. A failed request can retry once on the other configured route. Source analysis is batched into groups of three. Model IDs and both keys are set in server secrets. The primary and secondary keys may share provider quotas if issued under the same account. Firecrawl performs search and bounded article retrieval; models only interpret evidence. The app reports real progress events as sources arrive.
+Gemini 4 Hydrogen handles submitted evidence; GLM-5.3 Flash is the preferred public-excerpt and explanation model. Both support vision according to the APINex catalog. A failed request can retry once on the other configured route. Source analysis is batched into groups of three. Model IDs and both keys are set in server secrets. The primary and secondary keys may share provider quotas if issued under the same account. Firecrawl performs search and bounded article retrieval; models only interpret evidence. The app reports actual progress events, source titles and publisher icons as sources arrive. Unrequested stages are marked as skipped, and the graph stage completes only after inference. Request read-inactivity timeouts are 120 seconds for APINex, 75 seconds for Firecrawl search, 65 seconds for public article retrieval (50-second provider-side scrape budget), and 40 seconds for VirusTotal. A timeout can still occur upstream; existing fallback and evidence preservation remain in place. These are per-request limits, not a total investigation deadline.
 
 
 APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Use Test AI connection before submitting evidence. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
@@ -42,6 +42,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ai_client.py: APINex transport and bounded interpretation
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
+- ui/progress.py: live research activity timeline
 - ui/styles.css and ui/assets: presentation assets
 - investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment
 - sources.py: public search and evidence extraction

@@ -58,7 +58,7 @@ def transcribe(images, key, model, fallback=None):
 def domain_reputation(domain,key):
     domain=public_domain(domain)
     if not domain or not key: return None
-    res=requests.get('https://www.virustotal.com/api/v3/domains/'+quote(domain,safe=''),headers={'x-apikey':key},timeout=20)
+    res=requests.get('https://www.virustotal.com/api/v3/domains/'+quote(domain,safe=''),headers={'x-apikey':key},timeout=(10,40))
     res.raise_for_status()
     attrs=res.json()['data']['attributes']; stats=attrs.get('last_analysis_stats',{})
     return {'domain':domain,'malicious':int(stats.get('malicious',0)),
@@ -84,14 +84,14 @@ def research_queries(case, domain, community):
 
 def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 research=False, community=False, vt_key='', second_key='', second_model=SECOND_MODEL, progress=None):
-    emit=progress or (lambda message,source=None: None)
+    emit=progress or (lambda message,source=None,stage=None: None)
     if gem_key and not re.fullmatch(r'[A-Za-z0-9._/-]{1,100}',model):
         raise ValueError('Invalid Gemini model.')
     domain=public_domain(domain)
     clean=redact(story.strip())[:10000]
     if not clean and not domain: raise ValueError('Describe the incident or supply a public website.')
     if domain: clean += '\nWebsite submitted for review: '+domain
-    emit('Reading submitted evidence')
+    emit('Reading submitted evidence',stage='evidence')
     case=extract_local(Report('C01','Submitted evidence',clean))
     warnings=[]; records=[]; queries=[]; reputation=None
     secondary=(second_key,second_model) if second_key and gem_key else None
@@ -109,15 +109,16 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         seen=set()
         for query,reddit in research_queries(case,domain,community):
             queries.append(query+(' (Reddit)' if reddit else ''))
-            emit('Searching '+('Reddit · ' if reddit else 'the public web · ')+query)
+            emit('Searching '+('Reddit · ' if reddit else 'the public web · ')+query,stage='search')
             try:
                 for row in search(query,fire_key,reddit,limit=4):
                     if row.source in seen: continue
                     seen.add(row.source)
                     row=replace(row,id='R'+str(len(records)+1).zfill(2))
                     records.append(row)
-                    emit('Found '+(urlsplit(row.source).hostname or 'public source'),row)
+                    emit('Found '+(urlsplit(row.source).hostname or 'public source'),row,stage='search')
             except (requests.RequestException, ValueError, KeyError, TypeError):
+                emit('Search unavailable · continuing with other sources')
                 warnings.append('A public search failed or was rate-limited. Results may be incomplete.')
         records=records[:10]
         # Three public pages maximum, from distinct hosts; search excerpts are retained if reading fails.
@@ -130,14 +131,14 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             if host in read_hosts or not source_link(row.source,blocked): continue
             if host=='reddit.com' or host.endswith('.reddit.com'): continue
             read_hosts.add(host)
-            emit('Reading source · '+host)
+            emit('Reading source · '+host,stage='articles')
             try:
                 read_public_source(row,fire_key,blocked)
                 if row.source_kind=='Article excerpt': emit('Read public article · '+host)
             except (requests.RequestException,ValueError,KeyError,TypeError):
                 emit('Article unavailable · retaining search excerpt · '+host)
         if records and gem_key:
-            emit('Comparing public excerpts with the submitted case')
+            emit('Comparing public excerpts with the submitted case',stage='analysis')
             # Small batches avoid the previous single long request. Prefer GLM for text.
             preferred=secondary or primary
             backup=primary if secondary else None
@@ -155,11 +156,11 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     records[i:i+3]=[extract_local(r) for r in batch]
         else: records=[extract_local(r) for r in records]
     if domain and vt_key:
-        emit('Checking domain reputation with VirusTotal')
+        emit('Checking domain reputation with VirusTotal',stage='reputation')
         try: reputation=domain_reputation(domain,vt_key)
         except (requests.RequestException, ValueError, KeyError, TypeError):
             warnings.append('VirusTotal report unavailable. No reputation conclusion was inferred.')
-    emit('Evidence collected · preparing logical inference')
+    emit('Evidence collected · applying formal inference rules',stage='graph')
     return [case]+records, reputation, queries, list(dict.fromkeys(warnings))
 
 
