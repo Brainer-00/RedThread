@@ -148,6 +148,9 @@ def render():
     st.divider()
     st.subheader('Investigation findings')
     st.markdown('**'+finding['status']+'**')
+    if mode=='Investigation' and 'Screenshot evidence (machine-read; verify against original):' in case.text:
+        with st.expander('What RedThread read from your screenshot',expanded=False):
+            st.text(case.text.split('Screenshot evidence (machine-read; verify against original):',1)[1].strip())
     with st.container(border=True):
         st.markdown('#### Assessment')
         if mode=='Investigation' and isinstance(note,dict) and set(ids)==set(default_ids) and not reviewed and not independent:

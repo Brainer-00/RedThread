@@ -60,6 +60,17 @@ def test():
         rs,rep,qs,warnings,note=full_investigation('Is this real?','','','test','model','','','model',[('image/png',b'x')],lambda m,source=None,stage=None:events.append(m))
         assert vision.called and 'MrBeast' in rs[0].text and note=='Review this offer.'
         assert any('screenshot' in m.lower() for m in events)
+    from investigation import investigate
+    queries_seen=[]
+    def mock_search(query,*args,**kwargs):
+        queries_seen.append(query)
+        return [Report('R01','MrBeast fake giveaway report','MrBeast giveaway scam promoting a crypto casino.','https://www.bitdefender.com/en-us/blog/example')]
+    with patch('investigation.transcribe',return_value='MR BEAST GIVEAWAY. CLAIM YOUR FREE BONUS. CRYPTO CASINO.'), patch('investigation.extract_ai',side_effect=lambda rows,*a,**kw:[extract_local(x) for x in rows]), patch('investigation.plan_research',return_value={}), patch('investigation.search',side_effect=mock_search), patch('investigation.read_public_source',side_effect=lambda r,*a:r):
+        rs,_,qs,_=investigate('Is this real?','',fire_key='mock',gem_key='mock',research=True,community=True,images=[('image/png',b'x')])
+        assert any('MrBeast' in q for q in queries_seen)
+        assert len(rs)>1 and qs
+        gg,_=infer(build(rs,case_id='C01'))
+        assert assessment(gg,'C01')['brand_pattern_matches']>=1
     public=extract_local(Report('R01','Report','MrBeast giveaway scam promoting a crypto casino.','https://news.example.com/article'))
     gg,_=infer(build([campaign,public],case_id='C01'))
     assert (entity('report','C01'),N.publicBrandPattern,entity('report','R01')) in gg

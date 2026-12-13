@@ -70,9 +70,12 @@ def validate_answer(value,allowed):
         values=row.get(key,[])
         if not isinstance(values,list): raise ValueError('Invalid assessment list.')
         return [v[:280] for x in values[:4] if (v:=plain(x))]
+    signals,steps=items('signals'),items('steps')
+    if any(re.search(r'\b(?:you are talking to|as an ai|zhipu ai|i am (?:an? )?(?:ai|glm|gemini))\b',x,re.I) for x in signals+steps+[unknown]):
+        raise ValueError('Invalid assessment boilerplate.')
     refs=row.get('sources',[])
     if not isinstance(refs,list): raise ValueError('Invalid references.')
-    return {'summary':summary[:850],'signals':items('signals'),'steps':items('steps'),
+    return {'summary':summary[:850],'signals':signals,'steps':steps,
             'unknown':unknown[:450],'sources':list(dict.fromkeys(x for x in refs if isinstance(x,str) and x in allowed))}
 
 def interpretation(key,model,case,finding,reports,fallback=None):
