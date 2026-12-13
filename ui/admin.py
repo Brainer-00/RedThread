@@ -17,14 +17,32 @@ FAILURE_WINDOW = 120
 MAX_FAILURES = 8
 
 def secret(name, default=''):
+    # Streamlit secrets are normally top-level; also accept common TOML sections.
     try:
-        return str(st.secrets.get(name, os.environ.get(name, default)))
+        value=st.secrets.get(name)
+        if value is None:
+            for section in ('secrets','admin','api'):
+                group=st.secrets.get(section, {})
+                if hasattr(group,'get'):
+                    value=group.get(name)
+                    if value is not None: break
+        if value is not None:
+            return value if isinstance(value,str) else ''
     except Exception:
-        return os.environ.get(name, default)
+        pass
+    return os.environ.get(name, default)
 
 def password():
     value=secret('ADMIN_PASSWORD')
-    return value if len(value)>=16 else ''
+    return value if len(value)>=16 and value.strip() else ''
+
+def configuration_message():
+    value=secret('ADMIN_PASSWORD')
+    if not value:
+        return 'ADMIN_PASSWORD was not found as a nonempty text secret. Add it at the top level in Streamlit app settings > Secrets, then save and reboot.'
+    if not password():
+        return 'ADMIN_PASSWORD was found, but must contain at least 16 characters and cannot be blank. Update it in Streamlit Secrets, then save and reboot.'
+    return 'Administrator sign-in is ready.'
 
 def authorized():
     expected=password()
@@ -70,12 +88,13 @@ def credentials():
 
 def render():
     with st.sidebar:
-        with st.expander('Administrator',expanded=False):
+        with st.expander('Administrator',expanded=not authorized()):
             if authorized():
                 st.caption('Administrator session · 60-minute lifetime')
                 st.button('Sign out',on_click=logout,use_container_width=True)
             elif not password():
-                st.caption('Administrator access has not been configured.')
+                st.warning(configuration_message())
+                st.caption('API access remains locked. No secret values are displayed.')
             else:
                 if '_admin_proof' in st.session_state:
                     st.session_state.pop('_admin_proof',None)
@@ -83,7 +102,7 @@ def render():
                     st.session_state.pop('result',None)
                     st.session_state.pop('ai_notes',None)
                 with st.form('admin_login',clear_on_submit=True):
-                    st.text_input('Admin password',type='password',key='_admin_input')
+                    st.text_input('Admin password',type='password',key='_admin_input',placeholder='Enter your administrator password')
                     st.form_submit_button('Sign in',on_click=login,use_container_width=True)
                 if st.session_state.get('_admin_error'):
                     st.error(st.session_state['_admin_error'])
