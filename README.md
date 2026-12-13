@@ -1,8 +1,41 @@
+<p align="center">
+  <a href="https://redthread.streamlit.app"><img src="docs/brand-header.svg" alt="RedThread — Evidence-led scam investigation" width="820"></a>
+</p>
+
+<p align="center">
+  <a href="https://redthread.streamlit.app"><img src="https://img.shields.io/badge/Live%20application-RedThread-e76666?style=flat-square" alt="Live application"></a>
+  <a href="https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml"><img src="https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml/badge.svg" alt="Release checks"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 or 3.12">
+  <img src="https://img.shields.io/badge/Knowledge%20representation-RDF%20%2B%20SPARQL-5b7d9f?style=flat-square" alt="RDF and SPARQL">
+</p>
+
 # RedThread
 
-Evidence-led scam investigation with an RDF knowledge graph and symbolic reasoning.
+RedThread is a university cybersecurity and Knowledge Representation & Reasoning project. It investigates suspicious messages, screenshots and websites by combining AI-based evidence extraction, public-source research, an RDF knowledge base and 11 symbolic inference rules.
 
-Live app: https://redthread.streamlit.app
+**[Launch the live application](https://redthread.streamlit.app)** · [How to run locally](#run-locally) · [Architecture](#architecture)
+
+## Application preview
+
+### Investigation workspace
+
+Submit a message or screenshot and optionally a website. The configured services automatically analyze evidence, search public reports and check domain reputation when applicable.
+
+![RedThread public evidence submission workspace](docs/screenshots/investigation.png)
+
+### Relationship graph and evidence inspector
+
+Explore submitted evidence, reported tactics and source relationships. Select a node to inspect its supporting evidence and original source. This screenshot uses the built-in synthetic example case; it does not represent a verified real-world incident.
+
+![RedThread interactive relationship graph and evidence inspector](docs/screenshots/relationship-graph.png)
+
+## Core capabilities
+
+- Multimodal evidence intake with local OCR fallback.
+- Public-source research through Firecrawl, including indexed social media posts.
+- Read-only VirusTotal domain reputation lookup.
+- Explainable RDF/SPARQL reasoning with evidence withdrawal.
+- Interactive graph, source inspector, publication activity analytics and RDF/Turtle export.
 
 ## Run locally
 
@@ -22,7 +55,7 @@ python -m streamlit run app.py
 2. Upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
 3. The AI interprets screenshots, with independent Tesseract local text recognition as a fallback, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
 4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic structured answer follows symbolic reasoning. Invalid model output is rejected; failed image recognition never produces a fake text-only investigation.
-5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
+5. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
 6. Example case provides a no-key synthetic dataset.
 
 Original favicon colors are loaded only for a fixed list of public platforms and recognized publishers, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
