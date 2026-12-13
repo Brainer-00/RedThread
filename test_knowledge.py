@@ -12,6 +12,22 @@ def test():
     assert (a,N.similarPattern,entity('report','R04')) in graph
     assert (a,N.possibleAssociation,entity('report','R04')) not in graph
     assert not infer(graph)[1] # idempotent fixed point
+    from knowledge import Report
+    from sources import extract_local
+    from investigation import assessment, public_domain, research_queries
+    case=extract_local(Report('C01','Submitted','A job offer requested an advance fee at sample-test.example.'))
+    other=extract_local(Report('R01','Public report','A job offer requested an advance fee at sample-test.example.','https://news.example/report'))
+    g,_=infer(build([case,other],case_id='C01'))
+    assert assessment(g,'C01')['status']=='Precaution advised'
+    assert assessment(g,'C01')['public_matches']==1
+    assert assessment(g,'C01')['domain_matches']==1
+    assert assessment(g,'C01')['patterns']==['Advance-fee recruitment']
+    g,_=infer(build([Report('C01','Unknown','No details')],case_id='C01'))
+    assert assessment(g,'C01')['status']=='Unresolved'
+    g,_=infer(build([Report('C01','Unknown','No details')],case_id='C01',reputation={'domain':'sample-test.example','malicious':1,'suspicious':0}))
+    assert assessment(g,'C01')['reputation_flag']
+    assert public_domain('https://www.test-site.com/path')=='www.test-site.com'
+    assert all('sample-test.example' not in q for q,_ in research_queries(case,'',True))
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

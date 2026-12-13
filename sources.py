@@ -25,12 +25,12 @@ def extract_local(r):
     r.method = 'Keyword extraction'; return r
 
 
-def search(query, api_key, reddit=False):
+def search(query, api_key, reddit=False, limit=8):
     q = query.strip()[:180] + ' scam fraud incident report' + (' site:reddit.com' if reddit else '')
     headers = {'Authorization': 'Bearer ' + api_key} if api_key else {}
     # Search snippets only: avoids scraping private content, keeps payload and costs small.
     response = requests.post('https://api.firecrawl.dev/v2/search', headers=headers,
-        json={'query': q, 'limit': 8, 'sources': [{'type':'web'}]}, timeout=35)
+        json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}]}, timeout=35)
     response.raise_for_status(); payload = response.json()
     if not payload.get('success'): raise ValueError('Search provider returned an error.')
     results = payload.get('data', {}).get('web', [])

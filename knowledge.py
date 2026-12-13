@@ -30,7 +30,7 @@ def entity(kind, name):
     return N[f'{kind}/{quote(str(name), safe="")}']
 
 
-def build(reports, reviewed_domains=(), independent_pairs=()):
+def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, reputation=None):
     g = Graph(); g.bind('rt', N)
     for cls in ('Report', 'Tactic', 'Domain', 'Platform', 'Evidence', 'Source'):
         g.add((N[cls], RDF.type, RDFS.Class))
@@ -39,6 +39,10 @@ def build(reports, reviewed_domains=(), independent_pairs=()):
     for r in reports:
         node = entity('report', r.id)
         add_node(node, 'Report', r.id + ' · ' + r.title)
+        if r.id == case_id:
+            g.add((node, N.submittedCase, Literal(True)))
+        elif r.source.startswith(('https://','http://')):
+            g.add((node, N.publicReport, Literal(True)))
         if r.source:
             src = entity('source', r.source)
             add_node(src, 'Source', urlparse(r.source).hostname or 'Demo source')
@@ -61,6 +65,13 @@ def build(reports, reviewed_domains=(), independent_pairs=()):
     for a, b in independent_pairs:
         if a in valid and b in valid and a != b:
             g.add((entity('report', min(a,b)), N.independentOf, entity('report', max(a,b))))
+    if reputation and case_id in valid:
+        d = entity('domain', reputation['domain'])
+        add_node(d, 'Domain', reputation['domain'])
+        g.add((entity('report', case_id), N.checkedDomain, d))
+        g.add((d, N.maliciousDetections, Literal(reputation['malicious'])))
+        g.add((d, N.suspiciousDetections, Literal(reputation['suspicious'])))
+        g.add((d, N.reputationProvider, Literal('VirusTotal')))
     return g
 
 # Rules are declarative graph patterns; variables are bound by SPARQL joins.
@@ -74,6 +85,25 @@ RULES = {
       ?a rt:similarPattern ?b ; rt:sharedIndicator ?b ; rt:independentOf ?b . }''',
     'R4 · Human investigation required': '''CONSTRUCT { ?a rt:needsReview true . ?b rt:needsReview true } WHERE {
       ?a rt:possibleAssociation ?b . }''',
+    'R5 · Combined warning signs': '''CONSTRUCT { ?a rt:warningPattern ?pattern } WHERE {
+      ?a rt:submittedCase true ; rt:usesTactic ?x ; rt:usesTactic ?y .
+      VALUES (?x ?y ?pattern) {
+        (<https://redthread.example/ontology/tactic/advance_fee> <https://redthread.example/ontology/tactic/fake_job> "Advance-fee recruitment")
+        (<https://redthread.example/ontology/tactic/urgency> <https://redthread.example/ontology/tactic/credential_request> "Urgent credential request")
+        (<https://redthread.example/ontology/tactic/guaranteed_returns> <https://redthread.example/ontology/tactic/investment> "Guaranteed-return investment")
+      } }''',
+    'R6 · Public pattern match': '''CONSTRUCT { ?a rt:publicPatternMatch ?b } WHERE {
+      ?a rt:submittedCase true . ?b rt:publicReport true .
+      { ?a rt:similarPattern ?b } UNION { ?b rt:similarPattern ?a } }''',
+    'R7 · Public domain mention': '''CONSTRUCT { ?a rt:publicDomainMatch ?b } WHERE {
+      ?a rt:submittedCase true . ?b rt:publicReport true .
+      ?a rt:mentionsDomain ?d . ?b rt:mentionsDomain ?d . }''',
+    'R8 · Reputation signal': '''CONSTRUCT { ?a rt:reputationFlag true } WHERE {
+      ?a rt:submittedCase true ; rt:checkedDomain ?d .
+      ?d rt:maliciousDetections ?m ; rt:suspiciousDetections ?s . FILTER(?m > 0 || ?s > 0) }''',
+    'R9 · Precaution recommendation': '''CONSTRUCT { ?a rt:cautionRecommended true } WHERE {
+      ?a rt:submittedCase true .
+      { ?a rt:warningPattern ?p } UNION { ?a rt:reputationFlag true } }''',
 }
 
 
