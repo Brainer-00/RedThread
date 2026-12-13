@@ -19,13 +19,13 @@ python -m streamlit run app.py
 1. Choose Investigation. Describe an anonymized incident or supply a public website.
 2. Sign in as administrator, upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
 3. The AI interprets screenshots, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
-4. A submitted domain automatically receives a read-only VirusTotal lookup when configured. The automatic answer follows symbolic reasoning.
+4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic answer follows symbolic reasoning.
 5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
 6. Example case provides a no-key synthetic dataset.
 
-Brand marks are loaded only for a fixed allowlist from Simple Icons CDN, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
+Original favicon colors are loaded only for a fixed list of public platforms and recognized publishers, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
 
-No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Search excerpts and selected public article passages are unverified claims. Up to three allowlisted publisher pages are read through Firecrawl, with a search-excerpt fallback; suspected websites are never visited. Known public reporting and official help sources have clickable links in the graph and source tab. Other public HTTPS report URLs require an explicit warning acknowledgment; suspected destinations are not linked. The graph uses stable case-centered rings, compact report IDs and an optional full inferred-edge view.
+No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Search excerpts and selected public article passages are unverified claims. Up to three allowlisted publisher pages are read through Firecrawl, with a search-excerpt fallback; suspected websites are never visited. Known public reporting and official help sources have clickable links in the graph and source tab. Other public HTTPS report URLs require an explicit warning acknowledgment; suspected destinations are not linked. The graph uses stable case-centered rings, short report titles and an optional full inferred-edge view.
 
 ## AI gateway
 
@@ -51,7 +51,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - knowledge.py: RDF representation and SPARQL forward-chaining rules
 - test_knowledge.py: repeatable checks for inference and evidence withdrawal
 
-RDF assertions include source provenance and exact matching excerpts. Ten SPARQL CONSTRUCT rules compute a finite positive-rule closure. R1–R4 infer pattern overlap, shared reviewed indicators, possible associations and review requirements. R5–R10 derive warning combinations, public pattern and domain mentions, scanner reputation signals and precaution recommendations. No numeric scam probability, culprit attribution or full OWL inference is claimed. Source independence and domain specificity remain human-reviewed.
+RDF assertions include source provenance and exact matching excerpts. Eleven SPARQL CONSTRUCT rules compute a finite positive-rule closure. R1–R4 infer pattern overlap, shared reviewed indicators, possible associations and review requirements. R5–R11 derive warning combinations, public pattern and domain mentions, scanner reputation signals and precaution recommendations. No numeric scam probability, culprit attribution or full OWL inference is claimed. Source independence and domain specificity remain human-reviewed.
 
 A reported tactic or matching mention does not prove fraud. VirusTotal vendor detections are a reputation signal, not a probability. Lack of matches does not mean a website is safe.
 

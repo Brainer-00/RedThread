@@ -3,9 +3,10 @@ import base64
 import re
 from urllib.parse import urlsplit, quote
 from dataclasses import replace
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from knowledge import Report, DOMAIN, N, entity
-from sources import search, extract_ai, extract_local, read_public_source, source_link, domain_candidate
+from sources import search, extract_ai, extract_local, read_public_source, source_link, domain_candidate, campaign_names
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from knowledge import build, infer
 import json
@@ -32,7 +33,7 @@ def public_domain(value):
         host=(u.hostname or '').lower().rstrip('.')
         if u.scheme not in ('http','https') or u.username or u.password or u.port is not None:
             raise ValueError()
-        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost')) or host in GENERIC_DOMAINS:
+        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')) or host in GENERIC_DOMAINS:
             raise ValueError()
     except ValueError:
         raise ValueError('Enter a specific public website domain, not a social platform or private address.') from None
@@ -69,9 +70,6 @@ def domain_reputation(domain,key):
             'last_analysis_date':attrs.get('last_analysis_date')}
 
 SOCIAL_SITES={'Reddit':'reddit.com','Facebook':'facebook.com','Instagram':'instagram.com','YouTube':'youtube.com','X':'x.com','TikTok':'tiktok.com'}
-PUBLIC_CAMPAIGNS={'MrBeast':r'\bmr\.?\s*beast\b','PayPal':r'\bpaypal\b','Microsoft':r'\bmicrosoft\b','Amazon':r'\bamazon\b','Binance':r'\bbinance\b','Netflix':r'\bnetflix\b','DHL':r'\bdhl\b','Meta':r'\bmeta\b','Apple':r'\bapple\b'}
-def campaign_names(text):
-    return [n for n,p in PUBLIC_CAMPAIGNS.items() if re.search(p,text,re.I)]
 
 def research_queries(case, domain, community, plan=None):
     # AI chooses among safe public vocabulary; free-form private evidence is never searched.
@@ -118,8 +116,9 @@ def relevance(case,report):
     """Pattern overlap is not proof of a common perpetrator."""
     case_domains=set(case.domains)-GENERIC_DOMAINS
     if case_domains&set(report.domains): return 'Shared website'
-    common=campaign_names(case.text)
-    if common and set(common)&set(campaign_names(report.title+' '+report.text)): return 'Same public campaign'
+    common=set(case.campaigns)&set(report.campaigns)
+    if common and set(case.tactics)&set(report.tactics): return 'Same brand + warning signs'
+    if common: return 'Same public brand mentioned'
     if set(case.tactics)&set(report.tactics): return 'Similar warning signs'
     return 'Background / unmatched'
 
@@ -152,6 +151,15 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             if domain: case.domains[domain]=domain
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
             warnings.append('AI could not extract the submitted evidence; keyword extraction used.')
+    if not domain:
+        possible=[]
+        for name in case.domains:
+            try:
+                if name not in GENERIC_DOMAINS: possible.append(public_domain(name))
+            except ValueError: pass
+        if len(set(possible))==1:
+            domain=possible[0]
+            emit('Website identified in submitted evidence · '+domain,stage='evidence')
     if research and not fire_key:
         warnings.append('Public research unavailable: Firecrawl is not configured.')
     if research and fire_key:
@@ -162,19 +170,33 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             plan=plan_research(case,gem_key,model,secondary,emit)
         planned=research_queries(case,domain,community,plan)
         if not planned: warnings.append('No specific scam clues were identified. No generic fraud search was substituted.')
-        for query,reddit in planned:
-            queries.append(query+(' (Reddit)' if reddit else ''))
-            emit('Searching '+('Reddit · ' if reddit else 'the public web · ')+query,stage='search')
-            try:
-                for row in search(query,fire_key,reddit,limit=3 if 'site:' in query else 5):
-                    if row.source in seen: continue
-                    seen.add(row.source)
-                    row=replace(row,id='R'+str(len(records)+1).zfill(2))
-                    records.append(row)
-                    emit('Found '+(urlsplit(row.source).hostname or 'public source'),row,stage='search')
-            except (requests.RequestException, ValueError, KeyError, TypeError):
-                emit('Search unavailable · continuing with other sources')
-                warnings.append('A public search failed or was rate-limited. Results may be incomplete.')
+        # Up to three provider calls at once; still display actual discovered sources.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            def execute(query,reddit):
+                emit('Searching '+query,stage='search')
+                return search(query,fire_key,reddit,limit=3 if 'site:' in query else 5)
+            jobs={}
+            for query,reddit in planned:
+                queries.append(query+(' (Reddit)' if reddit else ''))
+                jobs[pool.submit(execute,query,reddit)]=query
+            collected={}
+            for job in as_completed(jobs):
+                try:
+                    batch=job.result()
+                    collected[jobs[job]]=batch
+                    for row in batch:
+                        if row.source in seen: continue
+                        seen.add(row.source)
+                        emit('Found '+(urlsplit(row.source).hostname or 'public source'),row,stage='search')
+                except (requests.RequestException,ValueError,KeyError,TypeError):
+                    emit('Search unavailable · continuing with other sources')
+                    warnings.append('A public search failed or was rate-limited. Results may be incomplete.')
+        seen.clear()
+        for query,_ in planned:
+            for row in collected.get(query,[]):
+                if row.source in seen: continue
+                seen.add(row.source)
+                records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
         # Preserve diversity, with one result per host before taking further results.
         host_counts={}
         for row in records:
@@ -240,7 +262,7 @@ def assessment(graph, case_id):
         steps.extend(['Contact the sender through a separate channel; do not assume their account is safe or that they sent the message.', 'If your account may be compromised, use a clean device to change your password, revoke unfamiliar sessions and connected apps, enable MFA, and report the incident to the platform.', 'If you downloaded an attachment, disconnect the affected device if appropriate and run a reputable security scan before signing in again.'])
     steps.append('If you already paid, contact your bank or payment provider promptly; preserve evidence and report the incident.')
     return {'status':status,'patterns':patterns,'public_matches':len(matches),
-            'domain_matches':len(domains),'reputation_flag':flag,'next_steps':steps,'account_review':account_review,
+            'domain_matches':len(domains),'brand_pattern_matches':len(list(graph.objects(a,N.publicBrandPattern))),'reputation_flag':flag,'next_steps':steps,'account_review':account_review,
             'action':('Do not send money or share credentials. Verify independently through an official channel.' if caution else
                       'Evidence is insufficient to establish safety or fraud. Verify independently before proceeding.')}
 

@@ -30,6 +30,7 @@ class Report:
     source_kind: str = 'Search excerpt'
     published: str = ''  # ISO publication date supplied by the source/provider
     date_origin: str = ''
+    campaigns: dict = field(default_factory=dict)
 
 
 def entity(kind, name):
@@ -38,7 +39,7 @@ def entity(kind, name):
 
 def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, reputation=None):
     g = Graph(); g.bind('rt', N)
-    for cls in ('Report', 'Tactic', 'Domain', 'Platform', 'Evidence', 'Source'):
+    for cls in ('Report', 'Tactic', 'Domain', 'Platform', 'Evidence', 'Source', 'Campaign'):
         g.add((N[cls], RDF.type, RDFS.Class))
     def add_node(node, typ, label):
         g.add((node, RDF.type, N[typ])); g.add((node, RDFS.label, Literal(label)))
@@ -55,7 +56,7 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
             src = entity('source', r.source)
             add_node(src, 'Source', urlparse(r.source).hostname or 'Demo source')
             g.add((node, N.reportedBy, src))
-        for entries, kind, pred in ((r.tactics,'Tactic','usesTactic'), (r.domains,'Domain','mentionsDomain'), (r.platforms,'Platform','mentionsPlatform')):
+        for entries, kind, pred in ((r.tactics,'Tactic','usesTactic'), (r.domains,'Domain','mentionsDomain'), (r.platforms,'Platform','mentionsPlatform'), (r.campaigns,'Campaign','mentionsBrand')):
             for name, evidence in entries.items():
                 if not evidence or evidence not in r.text: continue
                 target = entity(kind.lower(), name)
@@ -119,6 +120,10 @@ RULES = {
       ?d rt:maliciousDetections ?m ; rt:suspiciousDetections ?s . FILTER(?m > 0 || ?s > 0) }''',
     'R10 · Account security review': '''CONSTRUCT { ?a rt:accountSecurityReview true } WHERE {
       ?a rt:submittedCase true ; rt:usesTactic <https://redthread.example/ontology/tactic/account_compromise> . }''',
+    'R11 · Shared public brand and tactic': '''CONSTRUCT { ?a rt:publicBrandPattern ?b } WHERE {
+      ?a rt:submittedCase true ; rt:mentionsBrand ?brand ; rt:usesTactic ?t .
+      ?b rt:publicReport true ; rt:mentionsBrand ?brand ; rt:usesTactic ?t .
+    }''',
     'R9 · Precaution recommendation': '''CONSTRUCT { ?a rt:cautionRecommended true } WHERE {
       ?a rt:submittedCase true .
       { ?a rt:warningPattern ?p } UNION { ?a rt:reputationFlag true } }''',

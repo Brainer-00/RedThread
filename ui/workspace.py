@@ -57,7 +57,7 @@ def intake(fire,gem,model,vt,second,second_model):
         images=st.file_uploader('Attach screenshots (optional)',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,disabled=not bool(gem),help='Up to three PNG, JPG or WebP files, 3 MB each.')
         domain=st.text_input('Website to investigate (optional)',placeholder='example.com',help='A public business website, not a private account or private URL.')
         if gem:
-            st.caption('Investigate sends the submitted text and attachments to APINex for AI analysis. Redact private names, faces, contact details, account numbers and verification codes first. Firecrawl searches public sources; only a supplied website is sent to VirusTotal.')
+            st.caption('Investigate sends the submitted text and attachments to APINex for AI analysis. Redact private names, faces, contact details, account numbers and verification codes first. Firecrawl searches public sources; a single public website identified in the evidence may also be checked with VirusTotal.')
         enabled=bool(story.strip() or domain.strip() or images)
         clicked=st.button('Investigate',type='primary',use_container_width=True,disabled=not enabled)
     activity=None
@@ -106,7 +106,7 @@ def render():
         if queries:
             with st.expander('Public research queries'):
                 for query in queries: st.text(query)
-        if not queries: st.caption('Local evidence analysis only; public research was not requested.')
+        if not queries: st.caption('No public search was performed for this case.')
         elif len(reports)==1: st.caption('No usable public report excerpts were returned. This does not establish safety.')
     else:
         reports=demo(); rep=None; note=''; case_id='R01'; key='example'
@@ -122,7 +122,7 @@ def render():
         reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' else [],key=key+'domains',help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
         pairs=list(combinations([r.id for r in active],2))
         independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
-        filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform'],key=key+'filters')
+        filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform','Campaign'],key=key+'filters')
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     try:
@@ -138,17 +138,17 @@ def render():
     if mode=='Investigation' and note:
         st.markdown('#### Answer')
         st.text(note)
-        st.caption('AI interpretation of the initially matched evidence. The formal assessment below updates when you change evidence selections.')
+        st.caption('Based on the initially matched sources. The formal assessment below updates if evidence is changed.')
     st.markdown('**'+finding['status']+'**')
     st.write(finding['action'])
     c1,c2,c3,c4=st.columns(4)
-    c1.metric('Relevant reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Domain mentions',finding['domain_matches'])
+    c1.metric('Relevant reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Report timeline'])
     with overview:
         draw(graph,active,case_id,filters,inferred)
         st.caption('Select a report for its original link. Dotted lines show retrieval, dashed lines show inference. All links reveals extra relationships.')
     with activity_tab:
-        render_timeline(reports,case_id,ids)
+        render_timeline(reports,case_id,ids,rep)
     with st.container():
         st.markdown('#### Assessment details')
         for p in finding['patterns']: st.text(p)
@@ -176,7 +176,7 @@ def render():
                     if rep: blocked.add(rep['domain'])
                     show_source(r,blocked)
                 else: st.text(r.text)
-                for name in ('tactics','domains','platforms'):
+                for name in ('tactics','domains','platforms','campaigns'):
                     values=getattr(r,name)
                     if values: st.dataframe([{'Type':name.title(),'Entity':k,'Evidence':v} for k,v in values.items()],hide_index=True,use_container_width=True)
     with findings:

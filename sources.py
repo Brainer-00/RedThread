@@ -45,6 +45,16 @@ def publication_date(value):
         return d.isoformat() if date(1990,1,1)<=d<=date.today() else ''
     except ValueError: return ''
 
+PUBLIC_CAMPAIGNS={'MrBeast':r'\bmr\.?\s*beast\b','PayPal':r'\bpaypal\b','Microsoft':r'\bmicrosoft\b','Amazon':r'\bamazon\b','Binance':r'\bbinance\b','Netflix':r'\bnetflix\b','DHL':r'\bdhl\b','Meta':r'\bmeta\b','Apple':r'\bapple\b'}
+def campaign_names(text):
+    return [n for n,p in PUBLIC_CAMPAIGNS.items() if re.search(p,text,re.I)]
+
+
+def extract_campaigns(r):
+    for name,pattern in PUBLIC_CAMPAIGNS.items():
+        if match:=re.search(pattern,r.text,re.I): r.campaigns[name]=match.group()
+    return r
+
 def extract_local(r):
     for label, pattern in PATTERNS.items():
         if m := re.search(pattern, r.text, re.I): r.tactics[label] = m.group()
@@ -52,8 +62,20 @@ def extract_local(r):
         if m := re.search(r'\b'+re.escape(platform)+r'\b', r.text, re.I): r.platforms[platform] = m.group()
     for m in DOMAIN.finditer(r.text):
         if domain_candidate(m.group()): r.domains[m.group().lower()] = m.group()
-    r.method = 'Keyword extraction'; return r
+    r.method = 'Keyword extraction'; return extract_campaigns(r)
 
+
+def is_social_post(url,site):
+    u=urlsplit(url)
+    p=u.path.lower()
+    return {
+      'reddit.com':'/comments/' in p,
+      'facebook.com':any(x in p for x in ('/posts/','/videos/','/reel/','/permalink/')) or (p=='/story.php' and bool(u.query)),
+      'instagram.com':p.startswith(('/p/','/reel/')),
+      'youtube.com':p.startswith(('/watch','/shorts/')),
+      'x.com':'/status/' in p,
+      'tiktok.com':'/video/' in p,
+    }.get(site,True)
 
 def search(query, api_key, reddit=False, limit=8):
     if not api_key: raise ValueError('Firecrawl is not configured.')
@@ -75,7 +97,8 @@ def search(query, api_key, reddit=False, limit=8):
         if not text or url in seen or urlparse(url).scheme not in ('https','http'): continue
         host=(urlparse(url).hostname or '').lower()
         if scope and not (host==scope or host.endswith('.'+scope)): continue
-        if scope=='reddit.com' and '/comments/' not in urlparse(url).path: continue
+        if scope and scope in {'reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com'}:
+            if not is_social_post(url,scope): continue
         published=publication_date(row.get('date') or row.get('publishedAt') or '')
         seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin='Search provider' if published else ''))
         if len(reports)>=limit: break
@@ -107,10 +130,11 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
         r.method=used_model+' · exact-quote checked'
     for r in reports:
         if r.method == 'manual': extract_local(r)
+        else: extract_campaigns(r)
     return reports
 
 
-PUBLIC_HOSTS={'fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
+PUBLIC_HOSTS={'fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
 def source_link(url, blocked=()):
     if not report_destination(url,blocked): return False
@@ -122,11 +146,12 @@ def source_link(url, blocked=()):
         if host=='reddit.com' or host.endswith('.reddit.com'):
             return '/comments/' in u.path
         if host=='facebook.com' or host.endswith('.facebook.com'):
-            return any(x in u.path for x in ('/posts/','/videos/','/reel/','/permalink/'))
+            return is_social_post(url,'facebook.com')
         if host=='instagram.com' or host.endswith('.instagram.com'):
             return u.path.startswith(('/p/','/reel/'))
         if host in ('x.com','www.x.com','twitter.com','www.twitter.com'): return '/status/' in u.path
         if host=='youtube.com' or host.endswith('.youtube.com'): return u.path.startswith(('/watch','/shorts/'))
+        if host=='tiktok.com' or host.endswith('.tiktok.com'): return is_social_post(url,'tiktok.com')
         if host.endswith('discord.com'): return host=='support.discord.com' or u.path.startswith('/safety')
         return bool(u.path and u.path!='/')
     except ValueError: return False

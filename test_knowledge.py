@@ -60,6 +60,12 @@ def test():
         rs,rep,qs,warnings,note=full_investigation('Is this real?','','','test','model','','','model',[('image/png',b'x')],lambda m,source=None,stage=None:events.append(m))
         assert vision.called and 'MrBeast' in rs[0].text and note=='Review this offer.'
         assert any('screenshot' in m.lower() for m in events)
+    public=extract_local(Report('R01','Report','MrBeast giveaway scam promoting a crypto casino.','https://news.example.com/article'))
+    gg,_=infer(build([campaign,public],case_id='C01'))
+    assert (entity('report','C01'),N.publicBrandPattern,entity('report','R01')) in gg
+    from sources import is_social_post
+    assert not is_social_post('https://www.reddit.com/r/Scams','reddit.com')
+    assert is_social_post('https://www.instagram.com/p/example/','instagram.com')
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

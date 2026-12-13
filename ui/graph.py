@@ -24,13 +24,14 @@ def brand_url(name):
     host=next((d for d,n in HOST_BRANDS.items() if n==name),None)
     return 'https://www.google.com/s2/favicons?sz=64&domain='+host if b and host else None
 
-COLORS={'Report':'#c5cbd4','Tactic':'#60c4a3','Domain':'#7aa8f0','Platform':'#e0b36a','Source':'#a6a3c9'}
+COLORS={'Report':'#c5cbd4','Tactic':'#60c4a3','Domain':'#7aa8f0','Platform':'#e0b36a','Source':'#a6a3c9','Campaign':'#d4a8dc'}
 SHAPES={
  'Report':'<rect x="10" y="7" width="20" height="26" rx="3"/><path d="M15 15h10M15 20h10M15 25h7"/>',
  'Tactic':'<path d="M20 7 33 31H7L20 7Z"/><path d="M20 15v7M20 26h.01"/>',
  'Domain':'<circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="6" ry="13"/><path d="M7 20h26"/>',
  'Platform':'<path d="M9 9h22v17H18l-9 6v-6H9z"/><path d="M15 16h10M15 20h7"/>',
  'Source':'<rect x="7" y="10" width="26" height="21" rx="3"/><path d="M12 15h16M12 20h6M21 20h7M12 25h16"/>',
+ 'Campaign':'<path d="M8 10h13l11 11-11 11L8 19z"/><circle cx="15" cy="16" r="2"/>',
  'Case':'<circle cx="20" cy="20" r="11"/><circle cx="20" cy="20" r="4"/><path d="M20 5v4M20 31v4M5 20h4M31 20h4"/>',
 }
 PLATFORM_SHAPES={
@@ -62,7 +63,7 @@ def draw(g,reports,case_id,filters,show_inferred):
     meta={}; allowed=set()
     groups={typ:[n for n in sorted(g.subjects(RDF.type,N[typ]),key=str) if n!=case_node] for typ in filters}
     # Stable rings with spacing proportional to the number of visible entities.
-    rings=[(['Report'],200),(['Tactic','Platform','Domain'],350),(['Source'],500)]
+    rings=[(['Report'],200),(['Tactic','Platform','Domain','Campaign'],350),(['Source'],500)]
     positions={case_node:(0,0)}
     previous=0
     for types,minimum in rings:
@@ -99,7 +100,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                             'excerpt':r.text[:1900]}]
             else:
                 for q in reports:
-                    if txt in q.platforms or txt in q.domains or any(txt==label(g,entity('tactic',t)) for t in q.tactics):
+                    if txt in q.platforms or txt in q.domains or txt in q.campaigns or any(txt==label(g,entity('tactic',t)) for t in q.tactics):
                         u=q.source if q.source.startswith('https://') else ''
                         if u: related.append({'id':q.id,'title':q.title,'url':u,'host':urlsplit(u).hostname or '',
                             'kind':q.source_kind,'direct':source_link(u,blocked),'openable':report_destination(u,blocked),'excerpt':q.text[:1900]})
@@ -108,7 +109,7 @@ def draw(g,reports,case_id,filters,show_inferred):
             meta[str(node)]={'title':r.title if r and not focus and typ=='Report' else txt,'type':'Submitted case' if focus else typ,
                 'description':r.text[:1900] if r else 'Related source evidence is listed below.',
                 'source':host,'method':r.method if r else '', 'links':related,
-                'facts':[label(g,o) for p in (N.usesTactic,N.mentionsPlatform,N.mentionsDomain) for o in g.objects(node,p)],
+                'facts':[label(g,o) for p in (N.usesTactic,N.mentionsPlatform,N.mentionsDomain,N.mentionsBrand) for o in g.objects(node,p)],
                 'short':name,'image':image,'fallback':fallback,'color':color}
             x,y=positions.get(node,(0,0))
             net.add_node(str(node),label=name,shape='circularImage',image=image,brokenImage=fallback,
@@ -118,10 +119,10 @@ def draw(g,reports,case_id,filters,show_inferred):
                          title=html.escape(meta[str(node)]['title']),x=x,y=y,
                          fixed={'x':True,'y':True} if focus else False,physics=False,
                          font={'size':14 if focus else 12,'color':'#e4e7eb' if focus else '#c5ccd6','strokeWidth':4,'strokeColor':'#111419','face':'Arial'})
-    asserted={N.usesTactic:'Tactic mentioned',N.mentionsDomain:'Domain mentioned',N.mentionsPlatform:'Platform mentioned',
+    asserted={N.usesTactic:'Tactic mentioned',N.mentionsDomain:'Domain mentioned',N.mentionsPlatform:'Platform mentioned',N.mentionsBrand:'Public brand mentioned',
               N.retrievedReport:'Retrieved for this case (not evidence of association)',N.reportedBy:'Published by',N.checkedDomain:'Reputation lookup',N.independentOf:'Reviewed independence'}
     inferred={N.similarPattern:'Shared tactic',N.sharedIndicator:'Shared reviewed indicator',N.possibleAssociation:'Association lead',
-              N.publicPatternMatch:'Public pattern match',N.publicDomainMatch:'Public domain mention'}
+              N.publicBrandPattern:'Same public brand and tactic',N.publicPatternMatch:'Public pattern match',N.publicDomainMatch:'Public domain mention'}
     for mapping,derived in [(asserted,False),(inferred,True)]:
         if derived and not show_inferred: continue
         for p,desc in mapping.items():
@@ -130,7 +131,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                 strong=p==N.possibleAssociation
                 retrieval=p==N.retrievedReport
                 # Keep the original edges available, but hide non-case similarity links initially.
-                secondary=derived and not strong and (case_node not in (x,y) or p==N.similarPattern)
+                secondary=derived and not strong and (case_node not in (x,y) or p==N.similarPattern or (p==N.publicPatternMatch and (x,N.publicBrandPattern,y) in g))
                 net.add_edge(str(x),str(y),title=desc,dashes=[2,5] if retrieval else derived,
                     color={'color':'#ed7777' if strong else '#879bb5' if derived else '#343e4c' if retrieval else '#5a6878',
                            'highlight':'#e6b6b6','hover':'#c4cfdd','opacity':.78 if strong else .48},
