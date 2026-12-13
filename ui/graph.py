@@ -128,7 +128,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                 if x not in allowed or y not in allowed: continue
                 strong=p==N.possibleAssociation
                 # Keep the original edges available, but hide non-case similarity links initially.
-                secondary=derived and not strong and case_node not in (x,y)
+                secondary=derived and not strong and (case_node not in (x,y) or p==N.similarPattern)
                 net.add_edge(str(x),str(y),title=desc,dashes=derived,
                     color={'color':'#ed7777' if strong else '#667b93' if derived else '#414b59',
                            'highlight':'#e6b6b6','hover':'#c4cfdd','opacity':.78 if strong else .48},
@@ -142,5 +142,5 @@ def draw(g,reports,case_id,filters,show_inferred):
     def script_json(obj):
         return json.dumps(obj,ensure_ascii=True).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     template=(Path(__file__).parent/'graph_panel.html').read_text()
-    panel=template.replace('__RT_META__',script_json(meta)).replace('__RT_CASE__',script_json(str(case_node)))
+    panel=template.replace('__RT_CASE__',script_json(str(case_node))).replace('__RT_META__',script_json(meta))
     components.html(net.generate_html().replace('</body>',panel+'</body>'),height=760,scrolling=True)

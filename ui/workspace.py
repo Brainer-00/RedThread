@@ -189,6 +189,7 @@ def render():
                 st.caption(r.method)
                 if r.source.startswith(('https://','http://')):
                     blocked=next((set(x.domains) for x in active if x.id==case_id),set())-{'discord.com','reddit.com','instagram.com','facebook.com','whatsapp.com','youtube.com'}
+                    if rep: blocked.add(rep['domain'])
                     show_source(r,blocked)
                 else: st.text(r.text)
                 for name in ('tactics','domains','platforms'):

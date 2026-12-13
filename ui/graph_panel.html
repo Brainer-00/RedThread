@@ -47,7 +47,7 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px Arial,sans-serif}
       <label title="Show additional report-to-report inferred links"><input id="rt-all" type="checkbox"> All links</label>
     </div>
     <div id="rt-canvas-slot"></div>
-    <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case / association</span><span><i class="rt-dot" style="background:#c5cbd4"></i>Report</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span>Dashed: inferred</span></div>
+    <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case / association</span><span><i class="rt-dot" style="background:#c5cbd4"></i>Report</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span><i class="rt-dot" style="background:#e0b36a"></i>Platform</span><span><i class="rt-dot" style="background:#a6a3c9"></i>Publisher</span><span>Dashed: inferred</span></div>
   </div>
   <aside id="rt-inspector">
     <h3>Evidence inspector</h3>
@@ -79,8 +79,11 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px Arial,sans-serif}
         if(source.openable||source.direct){
           const a=el('a','rt-open',source.direct?'Open original source':'Open unverified source');
           a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
-          if(!source.direct)a.addEventListener('click',e=>{if(!window.confirm('This source has not been verified. Open it in a new tab? Do not enter credentials or download anything.'))e.preventDefault();});
-          actions.appendChild(a);
+          if(!source.direct){
+            const gate=el('button','','Review unverified link');
+            gate.onclick=()=>{gate.replaceWith(a);row.insertBefore(el('div','rt-link-meta','Unverified destination. Do not enter credentials or download files.'),actions);};
+            actions.appendChild(gate);
+          }else actions.appendChild(a);
         }
         const copy=el('button','','Copy URL');
         copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(source.url);copy.textContent='Copied';}catch{const field=document.createElement('textarea');field.value=source.url;row.appendChild(field);field.select();copy.textContent='Select and copy';}});

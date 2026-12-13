@@ -83,6 +83,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
 PUBLIC_HOSTS={'reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
 def source_link(url, blocked=()):
+    if not report_destination(url,blocked): return False
     try:
         u=urlsplit(url); host=(u.hostname or '').lower().rstrip('.')
         if u.scheme!='https' or u.username or u.password or u.port not in (None,443): return False
