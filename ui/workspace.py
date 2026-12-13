@@ -127,8 +127,11 @@ def render():
         other=[r.id for r in reports if r.id!=case_id]
         case=next(r for r in reports if r.id==case_id)
         default_ids=other if mode=='Example case' else [r.id for r in reports if r.id!=case_id and relevance(case,r)!='Background / unmatched']
-        titles={r.id:r.title[:80] for r in reports}
-        ids=st.multiselect('Reports included in reasoning',other,default=default_ids,key=key+'ids',format_func=lambda x:titles[x])
+        titles={r.id:r.id+' · '+r.title[:38] for r in reports}
+        excluded=st.multiselect('Exclude automatically matched reports',default_ids,default=[],key=key+'excluded',format_func=lambda x:titles[x])
+        added=st.multiselect('Include additional background reports',[x for x in other if x not in default_ids],default=[],key=key+'added',format_func=lambda x:titles[x])
+        ids=[x for x in other if (x in default_ids and x not in excluded) or x in added]
+        st.caption(f'{len(ids)} reports selected for reasoning.')
         active=[r for r in reports if r.id==case_id or r.id in ids]
         domains=sorted({d for r in active for d in r.domains})
         reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' else [],key=key+'domains',help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
@@ -167,7 +170,11 @@ def render():
                 refs={r.id:r for r in active}
                 st.markdown('**Supporting sources**')
                 for sid in note['sources']:
-                    if sid in refs: st.text(refs[sid].title)
+                    if sid in refs:
+                        r=refs[sid]
+                        blocked=set(case.domains)
+                        if source_link(r.source,blocked): st.link_button(sid+' · '+r.title[:95],r.source)
+                        else: st.text(sid+' · '+r.title)
             if note.get('steps'):
                 st.markdown('**What to do now**')
                 for i,item in enumerate(note['steps'],1): paragraph(str(i)+'. '+item)
@@ -178,7 +185,7 @@ def render():
             st.caption('No public research results were obtained. This assessment is limited to submitted evidence.')
 
     c1,c2,c3,c4=st.columns(4)
-    c1.metric('Relevant reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
+    c1.metric('Included reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
     with overview:
         draw(graph,active,case_id,filters,inferred)
@@ -199,7 +206,7 @@ def render():
             st.write(f"{rep['malicious']} malicious / {rep['suspicious']} suspicious detections")
             st.caption(f"{rep['harmless']} harmless / {rep['undetected']} undetected. Vendor signals are not a scam probability.")
             if rep['reputation'] is not None: st.caption('VirusTotal community reputation: '+str(rep['reputation']))
-        else: st.caption('No domain reputation report available.')
+        else: st.caption('No domain reputation result. If several website spellings were detected, enter the exact destination above and investigate again.')
     evidence,findings,rules,triples=st.tabs(['Sources','Why these connections?','Reasoning rules','Knowledge base'])
     with evidence:
         st.caption('Results are labeled as search excerpts or selected passages read from public articles. Exact phrases support candidate facts; their meaning and source independence still require review.')

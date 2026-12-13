@@ -1,43 +1,70 @@
-"""Publication timeline; no fabricated dates or estimated incident counts."""
+"""Activity analytics using retrieved report records only."""
 from collections import Counter
-import altair as alt
 from urllib.parse import urlsplit
+import altair as alt
 import streamlit as st
 from ui.evidence import show_source
 
-def render_timeline(reports,case_id,selected,reputation=None):
+def platform_name(url):
+    host=(urlsplit(url).hostname or '').removeprefix('www.')
+    names={'reddit.com':'Reddit','instagram.com':'Instagram','facebook.com':'Facebook','youtube.com':'YouTube','x.com':'X','twitter.com':'X','tiktok.com':'TikTok'}
+    return next((v for k,v in names.items() if host==k or host.endswith('.'+k)),'Web publications')
+
+def analytics_data(reports,case_id,selected):
     public=[r for r in reports if r.id!=case_id and r.source.startswith(('http://','https://'))]
     dated=sorted([r for r in public if r.published],key=lambda r:r.published,reverse=True)
-    st.markdown('#### Report activity')
-    st.caption('Dates are source publication dates, not confirmed dates of fraud. Relative provider dates are marked approximate. This is the retrieved sample, not the total number of incidents.')
-    if dated:
-        counts=Counter(r.published for r in dated)
+    counts=Counter(r.published for r in dated)
+    platforms=Counter(platform_name(r.source) for r in public)
+    return public,dated,counts,platforms
+
+def render_timeline(reports,case_id,selected,reputation=None):
+    public,dated,counts,platforms=analytics_data(reports,case_id,selected)
+    st.markdown('#### Reporting activity')
+    st.caption('Publication dates are not confirmed incident dates. Counts describe this retrieved sample only.')
+    a,b,c,d=st.columns(4)
+    a.metric('Retrieved reports',len(public)); b.metric('Dated reports',len(dated))
+    c.metric('Date coverage',f'{len(dated)/len(public):.0%}' if public else '—')
+    d.metric('Source categories',len(platforms))
+    if len(counts)>=2:
         relevant=Counter(r.published for r in dated if r.id in selected)
         days=sorted(counts)
-        data=[{'date':d,'reports':counts[d],'series':'All dated reports'} for d in days]
-        data += [{'date':d,'reports':relevant[d],'series':'Included in reasoning'} for d in days]
-        # Native temporal axis preserves real spacing and avoids implying a continuous daily incident count.
+        data=[{'date':day,'reports':counts[day],'series':'Retrieved'} for day in days]
+        data += [{'date':day,'reports':relevant[day],'series':'Included in reasoning'} for day in days]
         base=alt.Chart(alt.Data(values=data)).encode(
             x=alt.X('date:T',title=None,axis=alt.Axis(format='%b %d, %Y',labelOverlap=True,grid=False)),
             y=alt.Y('reports:Q',title='Published reports',scale=alt.Scale(zero=True),axis=alt.Axis(tickMinStep=1,gridOpacity=.12)),
-            color=alt.Color('series:N',title=None,scale=alt.Scale(domain=['All dated reports','Included in reasoning'],range=['#849bb9','#ef7979']),legend=alt.Legend(orient='top',symbolType='stroke')),
-            tooltip=[alt.Tooltip('date:T',title='Publication date',format='%B %d, %Y'),alt.Tooltip('series:N',title='Series'),alt.Tooltip('reports:Q',title='Reports',format='d')])
-        lines=base.mark_line(strokeWidth=2.5,interpolate='linear')
-        dots=base.mark_point(filled=True,size=64,opacity=1)
-        chart=(lines+dots).properties(height=300).interactive(bind_y=False).configure_view(stroke=None)
+            color=alt.Color('series:N',title=None,scale=alt.Scale(domain=['Retrieved','Included in reasoning'],range=['#8ba1ba','#ef7979']),legend=alt.Legend(orient='top')),
+            tooltip=[alt.Tooltip('date:T',title='Publication date',format='%B %d, %Y'),alt.Tooltip('series:N'),alt.Tooltip('reports:Q',format='d')])
+        chart=(base.mark_line(strokeWidth=2.5)+base.mark_point(filled=True,size=80)).properties(height=265).interactive(bind_y=False).configure_view(stroke=None)
         st.altair_chart(chart,use_container_width=True)
-        st.caption('Each point counts retrieved reports published on that date. Connecting lines guide the eye; days without dated results are not estimated.')
-        a,b,c=st.columns(3)
-        a.metric('Dated reports',len(dated)); b.metric('Included in reasoning',sum(relevant.values())); c.metric('Undated reports',len(public)-len(dated))
-        st.caption('Latest dated report: '+dated[0].published+(' (approximate)' if 'approximate' in dated[0].date_origin else ''))
+        st.caption('Only dates actually recovered are plotted; intervening days are unknown. Approximate dates are identified below.')
+    else:
+        st.info('A time trend needs at least two distinct publication dates. '+str(len(dated))+' dated report(s) recovered; no trend has been invented.')
+    if platforms:
+        st.markdown('#### Source distribution')
+        data=[{'platform':p,'reports':n} for p,n in platforms.most_common()]
+        palette=['#df7378','#89a9d0','#66b9a6','#d3b174','#a998d5','#a1abb8','#6d7b90']
+        left,right=st.columns([1,1])
+        with left:
+            donut=alt.Chart(alt.Data(values=data)).mark_arc(innerRadius=64,outerRadius=110,stroke='#14171c',strokeWidth=2).encode(
+                theta=alt.Theta('reports:Q'),color=alt.Color('platform:N',legend=None,scale=alt.Scale(range=palette)),
+                tooltip=['platform:N','reports:Q']).properties(height=240).configure_view(stroke=None)
+            st.altair_chart(donut,use_container_width=True)
+        with right:
+            st.dataframe([{'Platform / source':p,'Reports':n,'Share':f'{n/len(public):.0%}'} for p,n in platforms.most_common()],hide_index=True,use_container_width=True)
+        st.caption('Distribution counts all retrieved reports, including undated sources; it does not count victims or unique incidents.')
+    if dated:
+        st.markdown('#### Dated reports')
+        st.caption('Latest dated source: '+dated[0].published+(' (approximate)' if 'approximate' in dated[0].date_origin else ''))
+        case=next(x for x in reports if x.id==case_id)
+        blocked=set(case.domains)
+        if reputation: blocked.add(reputation['domain'])
         for r in dated:
-            host=urlsplit(r.source).hostname or ''
-            with st.expander(r.published+(' (approx.)' if 'approximate' in r.date_origin else '')+' · '+r.title[:110]):
-                st.caption(host+' · '+('Included in reasoning' if r.id in selected else 'Background or excluded'))
-                case=next(x for x in reports if x.id==case_id)
-                blocked=set(case.domains)-{'reddit.com','facebook.com','instagram.com','youtube.com','discord.com','x.com'}
-                if reputation: blocked.add(reputation['domain'])
+            with st.expander(r.published+(' (approx.)' if 'approximate' in r.date_origin else '')+' · '+r.title[:100]):
+                st.caption('Included in reasoning' if r.id in selected else 'Background or excluded')
                 show_source(r,blocked,compact=True,context='timeline')
-    else: st.info('No reliable publication dates were returned. The timeline is empty rather than estimated.')
     unknown=len(public)-len(dated)
-    if unknown: st.caption(str(unknown)+' retrieved report(s) have no reliable publication date; see Sources.')
+    if unknown:
+        with st.expander(f'Undated reports ({unknown})'):
+            for r in public:
+                if not r.published: st.text(r.id+' · '+r.title)

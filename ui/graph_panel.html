@@ -44,7 +44,7 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
       <button id="rt-minus" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button id="rt-plus" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
       <button id="rt-fit" aria-label="Fit graph" title="Fit graph"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/></svg></button>
-      <label title="Show additional report-to-report inferred links"><input id="rt-all" type="checkbox"> All links</label>
+      <label title="Show secondary evidence links and report-to-report relationships"><input id="rt-all" type="checkbox"> All links</label>
     </div>
     <div id="rt-canvas-slot"></div>
     <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case / association</span><span><i class="rt-dot" style="background:#c5cbd4"></i>Report</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span><i class="rt-dot" style="background:#e0b36a"></i>Platform</span><span><i class="rt-dot" style="background:#a6a3c9"></i>Publisher</span><span><i class="rt-dot" style="background:#d4a8dc"></i>Public brand mention</span><span>Dotted: retrieved</span><span>Dashed: inferred</span></div>
@@ -97,7 +97,8 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
   function select(id,focus){if(!meta[id])return;network.selectNodes([id]);inspect(id);if(focus)network.focus(id,{scale:Math.max(network.getScale(),.85),animation});}
   function zoom(factor){network.moveTo({scale:Math.min(3,Math.max(.15,network.getScale()*factor)),animation});}
   by('rt-focus').onclick=()=>select(caseId,true);by('rt-plus').onclick=()=>zoom(1.2);by('rt-minus').onclick=()=>zoom(1/1.2);by('rt-fit').onclick=()=>network.fit({animation});
-  by('rt-search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();if(!q)return;const id=Object.keys(meta).find(k=>[meta[k].title,meta[k].short,meta[k].source].some(t=>t.toLowerCase().includes(q)));if(id)select(id,true);});
+  by('rt-search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();if(!q)return;const id=Object.keys(meta).find(k=>[meta[k].title,meta[k].short,meta[k].source].some(t=>t.toLowerCase().includes(q)));if(id)select(id,true);else{e.target.setCustomValidity('No matching node');e.target.reportValidity();}});
+  by('rt-search').addEventListener('input',e=>e.target.setCustomValidity(''));
   by('rt-all').onchange=e=>{edges.update(edges.get().filter(x=>x.secondary).map(x=>({id:x.id,hidden:!e.target.checked})));};
   network.on('click',e=>{if(e.nodes.length)inspect(e.nodes[0]);});
   network.on('doubleClick',e=>{if(e.nodes.length)select(e.nodes[0],true);});

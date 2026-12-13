@@ -109,9 +109,11 @@ def relevance(case,report):
     case_domains=set(case.domains)-GENERIC_DOMAINS
     if case_domains&set(report.domains): return 'Shared website'
     common=set(case.campaigns)&set(report.campaigns)
-    if common and set(case.tactics)&set(report.tactics): return 'Same brand + warning signs'
-    if common: return 'Same public brand mentioned'
-    if set(case.tactics)&set(report.tactics): return 'Similar warning signs'
+    shared=set(case.tactics)&set(report.tactics)
+    diagnostic={'giveaway','crypto_casino','task_deposit','advance_fee','credential_request','fake_job','fake_delivery','download_request','investment','account_compromise'}
+    if common and shared&diagnostic: return 'Same brand + warning signs'
+    if common: return 'Background / unmatched'
+    if shared&diagnostic: return 'Similar warning signs'
     return 'Background / unmatched'
 
 def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
@@ -155,6 +157,8 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         if len(set(possible))==1:
             domain=possible[0]
             emit('Website identified in submitted evidence · '+domain,stage='evidence')
+        elif len(set(possible))>1:
+            warnings.append('Several website spellings were detected. Enter the exact destination in the website field to request a reputation check; none was selected automatically.')
     if research and not fire_key:
         warnings.append('Public research unavailable: Firecrawl is not configured.')
     if research and fire_key:

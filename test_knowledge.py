@@ -82,6 +82,12 @@ def test():
     assert 'approximate' in search_publication_date('2 days ago')[1]
     assert article_date({},'Published: June 12, 2025\nText')[0]=='2025-06-12'
     assert article_date({},'Scam happened on June 12, 2025')[0]==''
+    assert article_date({},'Published 13:01 10 Dec 2026 GMT')[0]=='2026-12-10'
+    from investigation import relevance
+    unrelated=extract_local(Report('R99','Unrelated','MrBeast controversy and criticism.','https://www.youtube.com/watch?v=example'))
+    assert relevance(campaign,unrelated)=='Background / unmatched'
+    publisher=extract_local(Report('R99','News','Read more at www.ladbible.com','https://www.ladbible.com/news/story'))
+    assert not publisher.domains
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

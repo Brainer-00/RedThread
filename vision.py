@@ -57,7 +57,7 @@ def local_ocr(prepared):
 def read_screenshots(images,key,model,fallback=None,notify=None):
     prepared=prepare_images(images)
     if notify: notify('Reading visible screenshot text')
-    ocr=local_ocr(prepared)
+    ocr=''
     vision=''
     if key:
         instruction=('Read the actual attached screenshots. Return exactly one JSON array containing one object with '
@@ -75,7 +75,8 @@ def read_screenshots(images,key,model,fallback=None,notify=None):
         except (ValueError,KeyError,IndexError,TypeError,OSError): pass
     if vision:
         # Independent literal OCR can preserve words that a model overlooked.
-        return ('Vision observations:\n'+vision+('\n\nLocal text recognition:\n'+ocr if ocr else ''))[:10000]
+        return ('Vision observations:\n'+vision)[:10000]
+    ocr=local_ocr(prepared)
     if ocr:
         if notify: notify('Vision route unavailable · using local screenshot text')
         return 'Local text recognition:\n'+ocr

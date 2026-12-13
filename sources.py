@@ -17,7 +17,7 @@ PATTERNS = {
  'giveaway': r'\bgiveaways?\b|claim (?:your |the )?(?:prize|reward|bonus|free credits?)|promo(?:tional)? code|free\s+\$\s*\d+|won (?:a |the )?(?:prize|reward)',
  'crypto_casino': r'crypto(?:currency)? casino|\bcasino\b|(?:free|bonus) crypto(?:currency)?',
  'account_compromise': r'(?:account|accounts|discord|instagram|facebook) (?:was |were |got |is |has been |have been )?(?:hacked|compromised|hijacked)|(?:hacked|compromised|stolen|hijacked) (?:discord |social media )?accounts?',
- 'celebrity_claim': r'\bmr\.?\s*beast\b|\bcelebrity endorsement\b',
+ 'celebrity_claim': r'\bcelebrity endorsement\b|\bmr\.?\s*beast\b.{0,85}(?:giveaway|casino|promotion|endorsement)|(?:giveaway|casino|promotion).{0,85}\bmr\.?\s*beast\b',
  'task_deposit': r'deposit.{0,45}(?:unlock|higher.pay|tasks?)|pay.{0,35}unlock.{0,30}tasks?',
  'download_request': r'(?:asked|told|required|prompted).{0,35}(?:download|install)|download (?:a |the )?(?:file|app|program)',
  'investment': r'investment (?:pitch|scam|offer)|crypto(?:currency)? investment',
@@ -63,12 +63,12 @@ def search_publication_date(value):
     return '',''
 
 def article_date(metadata,markdown):
-    for field in ('publishedTime','article:published_time','datePublished','publishedDate'):
+    for field in ('publishedTime','article:published_time','articlePublishedTime','datePublished','publishedDate','published_time','date_published','published_at'):
         result=publication_date(metadata.get(field))
         if result: return result,'Article publication metadata'
     # Only a date explicitly labeled as published, never a date mentioned in a story.
-    for line in markdown[:3000].splitlines():
-        match=re.search(r'(?i)\b(?:published|posted)\s*(?:on|:)?\s*(\d{4}-\d{2}-\d{2}|[A-Za-z]+\s+\d{1,2},\s+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4})',line)
+    for line in markdown[:6000].splitlines():
+        match=re.search(r'(?i)\b(?:published|posted)\s*(?:on|:)?\s*(?:\d{1,2}:\d{2}\s*)?(\d{4}-\d{2}-\d{2}|[A-Za-z]+\s+\d{1,2},\s+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4})',line)
         if match:
             result=publication_date(match[1])
             if result: return result,'Article publication label'
@@ -79,6 +79,15 @@ def extract_campaigns(r):
         if match:=re.search(pattern,r.text,re.I): r.campaigns[name]=match.group()
     return r
 
+def normalize_domains(r):
+    # A publisher's own URL is provenance, not a suspected website.
+    host=(urlsplit(r.source).hostname or '').lower().removeprefix('www.') if r.source else ''
+    for name in list(r.domains):
+        normalized=name.lower().removeprefix('www.')
+        if host and (normalized==host or host.endswith('.'+normalized)):
+            del r.domains[name]
+    return r
+
 def extract_local(r,preserve_method=False):
     for label, pattern in PATTERNS.items():
         if m := re.search(pattern, r.text, re.I): r.tactics.setdefault(label,m.group())
@@ -87,7 +96,7 @@ def extract_local(r,preserve_method=False):
     for m in DOMAIN.finditer(r.text):
         if domain_candidate(m.group()): r.domains.setdefault(m.group().lower(),m.group())
     if not preserve_method: r.method = 'Keyword extraction'
-    return extract_campaigns(r)
+    return normalize_domains(extract_campaigns(r))
 
 
 def is_social_post(url,site):
@@ -119,12 +128,13 @@ def search(query, api_key, reddit=False, limit=8):
     for row in results:
         url = row.get('url',''); title = str(row.get('title') or 'Untitled report')[:180]
         text = str(row.get('description') or row.get('snippet') or '').strip()[:1800]
+        if title.lower() in ('post','untitled report') and text: title=' '.join(text.split())[:100]
         if not text or url in seen or urlparse(url).scheme not in ('https','http'): continue
         host=(urlparse(url).hostname or '').lower()
         if scope and not (host==scope or host.endswith('.'+scope)): continue
         if scope and scope in {'reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com'}:
             if not is_social_post(url,scope): continue
-        published,date_origin=search_publication_date(row.get('date') or row.get('publishedAt') or '')
+        published,date_origin=search_publication_date(row.get('date') or row.get('publishedAt') or row.get('publishedTime') or row.get('datePublished') or '')
         seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin=date_origin))
         if len(reports)>=limit: break
     return reports
@@ -150,6 +160,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
             for name,evidence in values.items():
                 if not isinstance(evidence,str) or not evidence or evidence not in r.text: continue
                 if allowed is not None and name not in allowed: continue
+                if field=='tactics' and name in ('impersonation','celebrity_claim','account_compromise','guaranteed_returns') and len(evidence.split())<2: continue
                 if field=='domains' and (not domain_candidate(name) or name.lower()!=evidence.lower()): continue
                 getattr(r,field)[name.lower() if field=='domains' else name]=evidence
         r.method=used_model+' · exact-quote checked'

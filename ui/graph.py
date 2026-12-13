@@ -131,7 +131,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                 strong=p==N.possibleAssociation
                 retrieval=p==N.retrievedReport
                 # Keep the original edges available, but hide non-case similarity links initially.
-                secondary=derived and not strong and (case_node not in (x,y) or p==N.similarPattern or (p==N.publicPatternMatch and (x,N.publicBrandPattern,y) in g))
+                secondary=(derived and not strong and (case_node not in (x,y) or p==N.similarPattern or (p==N.publicPatternMatch and (x,N.publicBrandPattern,y) in g))) or (not derived and not retrieval and case_node not in (x,y) and p not in (N.reportedBy,N.checkedDomain))
                 net.add_edge(str(x),str(y),title=desc,dashes=[2,5] if retrieval else derived,
                     color={'color':'#ed7777' if strong else '#879bb5' if derived else '#343e4c' if retrieval else '#5a6878',
                            'highlight':'#e6b6b6','hover':'#c4cfdd','opacity':.78 if strong else .48},
