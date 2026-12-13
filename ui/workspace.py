@@ -1,5 +1,6 @@
 """Streamlit presentation layer. The domain and research modules are framework independent."""
 from pathlib import Path
+from html import escape
 from itertools import combinations
 from urllib.parse import urlsplit
 import streamlit as st
@@ -52,10 +53,10 @@ def provider_settings():
 def intake(fire,gem,model,vt,second,second_model):
     if not gem and second:
         gem,model,second,second_model=second,second_model,'',model
-    if not gem: st.caption('AI is temporarily unavailable. Text analysis is still available.')
+    if not gem: st.caption('AI is temporarily unavailable. Local screenshot text and text analysis remain available.')
     with st.container(border=True):
         story=st.text_area('What happened?',height=115,key='case_story',placeholder='Is this message real? I received this offer from a friend…')
-        images=st.file_uploader('Attach screenshots (optional)',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,disabled=not bool(gem),help='Up to three PNG, JPG or WebP files, 3 MB each.')
+        images=st.file_uploader('Attach screenshots (optional)',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,help='Up to three PNG, JPG or WebP files, 3 MB each.')
         domain=st.text_input('Website to investigate (optional)',placeholder='example.com',help='A public business website, not a private account or private URL.')
         if gem:
             st.caption('Investigate sends the submitted text and attachments to APINex for AI analysis. Redact private names, faces, contact details, account numbers and verification codes first. Firecrawl searches public sources; a single public website identified in the evidence may also be checked with VirusTotal.')
@@ -75,7 +76,6 @@ def intake(fire,gem,model,vt,second,second_model):
         activity=None
         try:
             activity=InvestigationActivity()
-            if images and not gem: raise ValueError('Screenshot analysis is temporarily unavailable.')
             if len(images)>3 or any(im.size>3*1024*1024 for im in images): raise ValueError('Upload up to three images, each no larger than 3 MB.')
             payload=[(im.type,im.getvalue()) for im in images]
             result=run_investigation(full_investigation,(story,domain,fire,gem,model,
@@ -147,12 +147,33 @@ def render():
     associations=list(graph.subject_objects(N.possibleAssociation))
     st.divider()
     st.subheader('Investigation findings')
-    if mode=='Investigation' and note:
-        st.markdown('#### Answer')
-        st.text(note)
-        st.caption('Based on the initially matched sources. The formal assessment below updates if evidence is changed.')
     st.markdown('**'+finding['status']+'**')
-    st.write(finding['action'])
+    with st.container(border=True):
+        st.markdown('#### Assessment')
+        if mode=='Investigation' and isinstance(note,dict) and set(ids)==set(default_ids) and not reviewed and not independent:
+            def paragraph(value):
+                st.markdown('<div class="rt-answer-text">'+escape(value)+'</div>',unsafe_allow_html=True)
+            paragraph(note['summary'])
+            if note.get('signals'):
+                st.markdown('**Evidence and warning signs**')
+                for item in note['signals']: paragraph('• '+item)
+            if note.get('unknown'):
+                st.markdown('**What remains uncertain**')
+                paragraph(note['unknown'])
+            if note.get('sources'):
+                refs={r.id:r for r in active}
+                st.markdown('**Supporting sources**')
+                for sid in note['sources']:
+                    if sid in refs: st.text(refs[sid].title)
+            if note.get('steps'):
+                st.markdown('**What to do now**')
+                for i,item in enumerate(note['steps'],1): paragraph(str(i)+'. '+item)
+        else:
+            st.write(finding['action'])
+            for p in finding['patterns']: st.text(p)
+        if mode=='Investigation' and not queries:
+            st.caption('No public research results were obtained. This assessment is limited to submitted evidence.')
+
     c1,c2,c3,c4=st.columns(4)
     c1.metric('Relevant reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])

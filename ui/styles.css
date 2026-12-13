@@ -77,3 +77,5 @@ a{color:#f08b8b;text-underline-offset:3px}
 [data-testid="stText"] pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-family:inherit}
 [data-testid="stFileUploaderDropzone"]{padding:12px;border-radius:8px}
 [data-testid="stCaptionContainer"]{color:#b1bac7}
+
+.rt-answer-text{font-size:1rem;line-height:1.65;color:#e2e7ed;overflow-wrap:anywhere;margin:0 0 .7rem}

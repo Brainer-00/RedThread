@@ -11,6 +11,8 @@ Python 3.11 or 3.12:
 ~~~bash
 python -m pip install -r requirements.txt
 python test_knowledge.py
+python test_ai_client.py
+# Install tesseract-ocr locally for the independent screenshot fallback; Cloud uses packages.txt.
 python -m streamlit run app.py
 ~~~
 
@@ -18,8 +20,8 @@ python -m streamlit run app.py
 
 1. Choose Investigation. Describe an anonymized incident or supply a public website.
 2. Upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
-3. The AI interprets screenshots, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
-4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic answer follows symbolic reasoning.
+3. The AI interprets screenshots, with independent Tesseract local text recognition as a fallback, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
+4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic structured answer follows symbolic reasoning. Invalid model output is rejected; failed image recognition never produces a fake text-only investigation.
 5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
 6. Example case provides a no-key synthetic dataset.
 
@@ -39,7 +41,8 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ui/admin.py: server-side admin session and secret access
 
 - app.py: entry point
-- ai_client.py: APINex transport and bounded interpretation
+- ai_client.py: APINex transport and validated structured interpretation
+- vision.py: image normalization, vision response validation and Tesseract fallback
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
 - ui/progress.py: native live research status and worker-to-UI activity timeline

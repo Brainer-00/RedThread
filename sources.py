@@ -14,8 +14,8 @@ PATTERNS = {
  'guaranteed_returns': r'guaranteed returns?|guaranteed profit',
  'fake_job': r'job offer|fake job|recruit(?:er|ment)',
  'fake_delivery': r'failed delivery|parcel delivery|delivery scam',
- 'giveaway': r'\bgiveaways?\b|claim (?:your |the )?(?:prize|reward|bonus)|won (?:a |the )?(?:prize|reward)',
- 'crypto_casino': r'crypto(?:currency)? casino|casino (?:bonus|promotion|credits?)|(?:free|bonus) crypto(?:currency)?',
+ 'giveaway': r'\bgiveaways?\b|claim (?:your |the )?(?:prize|reward|bonus|free credits?)|promo(?:tional)? code|free\s+\$\s*\d+|won (?:a |the )?(?:prize|reward)',
+ 'crypto_casino': r'crypto(?:currency)? casino|\bcasino\b|(?:free|bonus) crypto(?:currency)?',
  'account_compromise': r'(?:account|accounts|discord|instagram|facebook) (?:was |were |got |is |has been |have been )?(?:hacked|compromised|hijacked)|(?:hacked|compromised|stolen|hijacked) (?:discord |social media )?accounts?',
  'celebrity_claim': r'\bmr\.?\s*beast\b|\bcelebrity endorsement\b',
  'task_deposit': r'deposit.{0,45}(?:unlock|higher.pay|tasks?)|pay.{0,35}unlock.{0,30}tasks?',
@@ -79,14 +79,15 @@ def extract_campaigns(r):
         if match:=re.search(pattern,r.text,re.I): r.campaigns[name]=match.group()
     return r
 
-def extract_local(r):
+def extract_local(r,preserve_method=False):
     for label, pattern in PATTERNS.items():
-        if m := re.search(pattern, r.text, re.I): r.tactics[label] = m.group()
+        if m := re.search(pattern, r.text, re.I): r.tactics.setdefault(label,m.group())
     for platform in sorted(PLATFORMS-{'X'}):
-        if m := re.search(r'\b'+re.escape(platform)+r'\b', r.text, re.I): r.platforms[platform] = m.group()
+        if m := re.search(r'\b'+re.escape(platform)+r'\b', r.text, re.I): r.platforms.setdefault(platform,m.group())
     for m in DOMAIN.finditer(r.text):
-        if domain_candidate(m.group()): r.domains[m.group().lower()] = m.group()
-    r.method = 'Keyword extraction'; return extract_campaigns(r)
+        if domain_candidate(m.group()): r.domains.setdefault(m.group().lower(),m.group())
+    if not preserve_method: r.method = 'Keyword extraction'
+    return extract_campaigns(r)
 
 
 def is_social_post(url,site):
@@ -154,7 +155,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
         r.method=used_model+' · exact-quote checked'
     for r in reports:
         if r.method == 'manual': extract_local(r)
-        else: extract_campaigns(r)
+        else: extract_local(r,preserve_method=True)
     return reports
 
 

@@ -62,6 +62,7 @@ class InvestigationActivity:
             self.visited.add(stage)
         if self.active:
             self.details[self.active]=message
+        if message=='No usable search clues': self.visited.discard('search')
         if source:
             self.sources[source.source]=source
         self.paint()
@@ -86,7 +87,7 @@ class InvestigationActivity:
         for i,(key,label) in enumerate(STAGES):
             if key==self.active and self.failed: state,icon='failed',ERROR
             elif key in self.visited and (key!=self.active or self.finished): state,icon='done',CHECK
-            elif key==self.active: state,icon='active',SPINNER
+            elif key==self.active and not self.finished: state,icon='active',SPINNER
             elif i<active_index or self.finished: state,icon='skipped',SKIPPED
             else: state,icon='pending',PENDING
             detail=self.details.get(key,'Not requested or available' if state=='skipped' else '')
