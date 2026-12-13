@@ -1,6 +1,8 @@
-# NEXUS · Cyber threat intelligence
+# RedThread · Cyber threat intelligence
 
 A small university KRR prototype that turns public scam-report excerpts into an evidence-linked RDF knowledge graph and uses declarative symbolic rules to infer possible associations. A connection is an investigation lead, not attribution or proof of fraud.
+
+Follow the evidence. Find the connections.
 
 ## Start locally
 
@@ -19,7 +21,7 @@ The demo opens with no API keys. To use live collection, switch to **Live public
 
 ## Deploy for free
 
-1. Create a GitHub repository (e.g. `nexus-krr`) and upload the contents of this directory, including `.streamlit/config.toml` and `.gitignore`.
+1. Use the existing [RedThread repository](https://github.com/Brainer-00/RedThread), which includes the app, dependencies, theme and secret exclusions.
 2. Open [Streamlit Community Cloud](https://share.streamlit.io/), sign in and connect GitHub.
 3. Create app, choose your repository, branch `main`, entrypoint `app.py`. Choose Python 3.12 if prompted.
 4. Deploy. Demo mode requires no secrets. For public hosting, let users provide their own optional keys; do not add shared API keys that visitors could consume. For a private test deployment, configure `FIRECRAWL_API_KEY`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL` in Streamlit's secrets or local environment. Do not commit API keys.

@@ -4,7 +4,7 @@ from urllib.parse import quote, urlparse
 import re
 from rdflib import Graph, Namespace, RDF, RDFS, Literal
 
-N = Namespace('https://nexus.example/ontology/')
+N = Namespace('https://redthread.example/ontology/')
 TACTICS = {
     'advance_fee': 'Advance fee', 'impersonation': 'Impersonation',
     'urgency': 'Artificial urgency', 'credential_request': 'Credential request',
@@ -31,7 +31,7 @@ def entity(kind, name):
 
 
 def build(reports, reviewed_domains=(), independent_pairs=()):
-    g = Graph(); g.bind('nx', N)
+    g = Graph(); g.bind('rt', N)
     for cls in ('Report', 'Tactic', 'Domain', 'Platform', 'Evidence', 'Source'):
         g.add((N[cls], RDF.type, RDFS.Class))
     def add_node(node, typ, label):
@@ -65,27 +65,27 @@ def build(reports, reviewed_domains=(), independent_pairs=()):
 
 # Rules are declarative graph patterns; variables are bound by SPARQL joins.
 RULES = {
-    'R1 · Shared tactic': '''CONSTRUCT { ?a nx:similarPattern ?b } WHERE {
-      ?a nx:usesTactic ?t . ?b nx:usesTactic ?t . FILTER(STR(?a) < STR(?b)) }''',
-    'R2 · Shared reviewed indicator': '''CONSTRUCT { ?a nx:sharedIndicator ?b } WHERE {
-      ?a nx:mentionsDomain ?d . ?b nx:mentionsDomain ?d . ?d nx:reviewedIndicator true .
+    'R1 · Shared tactic': '''CONSTRUCT { ?a rt:similarPattern ?b } WHERE {
+      ?a rt:usesTactic ?t . ?b rt:usesTactic ?t . FILTER(STR(?a) < STR(?b)) }''',
+    'R2 · Shared reviewed indicator': '''CONSTRUCT { ?a rt:sharedIndicator ?b } WHERE {
+      ?a rt:mentionsDomain ?d . ?b rt:mentionsDomain ?d . ?d rt:reviewedIndicator true .
       FILTER(STR(?a) < STR(?b)) }''',
-    'R3 · Corroborated association': '''CONSTRUCT { ?a nx:possibleAssociation ?b } WHERE {
-      ?a nx:similarPattern ?b ; nx:sharedIndicator ?b ; nx:independentOf ?b . }''',
-    'R4 · Human investigation required': '''CONSTRUCT { ?a nx:needsReview true . ?b nx:needsReview true } WHERE {
-      ?a nx:possibleAssociation ?b . }''',
+    'R3 · Corroborated association': '''CONSTRUCT { ?a rt:possibleAssociation ?b } WHERE {
+      ?a rt:similarPattern ?b ; rt:sharedIndicator ?b ; rt:independentOf ?b . }''',
+    'R4 · Human investigation required': '''CONSTRUCT { ?a rt:needsReview true . ?b rt:needsReview true } WHERE {
+      ?a rt:possibleAssociation ?b . }''',
 }
 
 
 def infer(base):
-    graph = Graph(); graph.bind('nx', N)
+    graph = Graph(); graph.bind('rt', N)
     for triple in base: graph.add(triple)
     derived = {}
     # Least fixed point of positive rules; each inferred triple is recorded once.
     while True:
         count = len(graph)
         for name, rule in RULES.items():
-            for triple in graph.query('PREFIX nx: <https://nexus.example/ontology/>\n' + rule).graph:
+            for triple in graph.query('PREFIX rt: <https://redthread.example/ontology/>\n' + rule).graph:
                 if triple not in graph:
                     graph.add(triple); derived[triple] = name
         if len(graph) == count: return graph, derived

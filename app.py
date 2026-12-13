@@ -9,9 +9,9 @@ from rdflib import RDF, RDFS
 from knowledge import N, RULES, Report, build, infer, demo, explain
 from sources import search, extract_ai, extract_local
 
-st.set_page_config(page_title='NEXUS | Cyber Intelligence', page_icon='◈', layout='wide')
+st.set_page_config(page_title='RedThread | Cyber Intelligence', page_icon='◈', layout='wide')
 st.markdown('''<style>
-.block-container{padding-top:2rem;max-width:1600px} [data-testid=stMetric]{background:#151f30;border:1px solid #29364c;border-radius:12px;padding:16px} h1{letter-spacing:.18em} [data-testid=stSidebar]{border-right:1px solid #29364c}
+.block-container{padding-top:2rem;max-width:1600px} [data-testid=stMetric]{background:#191c22;border:1px solid #30343d;border-radius:12px;padding:16px} h1{letter-spacing:-.045em} [data-testid=stSidebar]{border-right:1px solid #30343d}
 </style>''', unsafe_allow_html=True)
 
 def secret(name):
@@ -19,7 +19,7 @@ def secret(name):
     except Exception: return os.environ.get(name,'')
 
 with st.sidebar:
-    st.markdown('### ◈ NEXUS / INTELLIGENCE')
+    st.markdown('### ◈ RedThread / INTELLIGENCE')
     mode=st.radio('Collection mode',['Demo dataset','Live public search','Paste reports'])
     if mode=='Live public search':
         fire=st.text_input('Firecrawl API key (optional for keyless access)',type='password',placeholder='Leave blank for keyless or server configuration')
@@ -48,8 +48,8 @@ with st.sidebar:
     st.caption('No private account access. Association is a lead, not proof of wrongdoing.')
 
 reports=demo() if mode=='Demo dataset' else st.session_state.get('live' if mode=='Live public search' else 'pasted',[])
-st.title('N E X U S')
-st.caption('CYBER THREAT INTELLIGENCE  /  KNOWLEDGE GRAPH  /  SYMBOLIC REASONING')
+st.title('RedThread')
+st.caption('Cyber threat intelligence & evidence correlation')
 if mode=='Demo dataset': st.info('Synthetic training scenario. All reports and .example domains are fictional.')
 else: st.caption('Inputs are reported claims, not verified incidents. Review original evidence before drawing conclusions.')
 if not reports:
@@ -75,7 +75,7 @@ with st.container():
     st.subheader('Intelligence graph')
     filters=st.multiselect('Visible entity types',list(COLORS),default=['Report','Tactic','Domain','Platform'])
     show_inferred=st.checkbox('Show inferred edges',True)
-    net=Network(height='550px',width='100%',bgcolor='#0c1423',font_color='#d8e4f7',directed=True,cdn_resources='in_line')
+    net=Network(height='550px',width='100%',bgcolor='#101216',font_color='#e5e7eb',directed=True,cdn_resources='in_line')
     nodes=set()
     for typ in filters:
         for node in graph.subjects(RDF.type,N[typ]):
@@ -86,11 +86,11 @@ with st.container():
     inferred_edges={N.similarPattern:'similar pattern',N.sharedIndicator:'shared indicator',N.possibleAssociation:'possible association'}
     for pred,desc in edges.items():
         for x,y in graph.subject_objects(pred):
-            if x in nodes and y in nodes: net.add_edge(str(x),str(y),title=desc,color='#485972',arrows='to')
+            if x in nodes and y in nodes: net.add_edge(str(x),str(y),title=desc,color='#525866',arrows='to')
     if show_inferred:
         for pred,desc in inferred_edges.items():
             for x,y in graph.subject_objects(pred):
-                if x in nodes and y in nodes: net.add_edge(str(x),str(y),title=desc,label='ASSOCIATION' if pred==N.possibleAssociation else '',color='#fb7185' if pred==N.possibleAssociation else '#8b9aba',dashes=True,width=3 if pred==N.possibleAssociation else 1,smooth={'enabled':True,'type':'curvedCW','roundness':.18 if pred==N.possibleAssociation else .35})
+                if x in nodes and y in nodes: net.add_edge(str(x),str(y),title=desc,label='ASSOCIATION' if pred==N.possibleAssociation else '',color='#e05252' if pred==N.possibleAssociation else '#8b9aba',dashes=True,width=3 if pred==N.possibleAssociation else 1,smooth={'enabled':True,'type':'curvedCW','roundness':.18 if pred==N.possibleAssociation else .35})
     net.barnes_hut(gravity=-6500,central_gravity=.25,spring_length=155,spring_strength=.045,damping=.24)
     # Pyvis inline assets keep the demo independent of a CDN. Labels and tooltip values are escaped.
     # Pyvis uses Jinja tojson for script data, and HTML tooltip values are escaped above.
@@ -115,5 +115,5 @@ with rules:
     st.markdown('Rules are SPARQL CONSTRUCT graph patterns applied repeatedly until no new facts can be derived. Removing evidence recomputes the least fixed point from scratch.')
     for title,rule in RULES.items(): st.markdown('**'+title+'**'); st.code(rule,language='sparql')
 with triples:
-    st.download_button('Export RDF / Turtle',graph.serialize(format='turtle'),file_name='nexus.ttl',mime='text/turtle')
+    st.download_button('Export RDF / Turtle',graph.serialize(format='turtle'),file_name='redthread.ttl',mime='text/turtle')
     st.dataframe([{'Subject':str(s),'Predicate':str(p),'Object':str(o),'Status':'Inferred' if (s,p,o) in derived else 'Asserted'} for s,p,o in sorted(graph,key=lambda t:tuple(map(str,t)))],use_container_width=True,hide_index=True)
