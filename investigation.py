@@ -75,6 +75,8 @@ def research_queries(case, domain, community):
 
 def investigate(story, domain='', fire_key='', gem_key='', model='gemini-3.8-flash',
                 research=False, community=False, vt_key=''):
+    if gem_key and not re.fullmatch(r'[A-Za-z0-9._-]+',model):
+        raise ValueError('Invalid Gemini model.')
     domain=public_domain(domain)
     clean=redact(story.strip())[:10000]
     if not clean and not domain: raise ValueError('Describe the incident or supply a public website.')

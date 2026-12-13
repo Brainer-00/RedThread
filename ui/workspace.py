@@ -1,0 +1,153 @@
+"""Streamlit presentation layer. The domain and research modules are framework independent."""
+from pathlib import Path
+from itertools import combinations
+from urllib.parse import urlsplit
+import streamlit as st
+from knowledge import N, RULES, build, infer, demo, explain
+from investigation import investigate, transcribe, assessment
+from ui.graph import draw, label, COLORS
+
+HERE=Path(__file__).resolve().parent
+LOGO=HERE/'assets'/'redthread.svg'
+
+def header():
+    st.markdown('<style>'+ (HERE/'styles.css').read_text()+'</style>',unsafe_allow_html=True)
+    st.sidebar.image(str(LOGO),width=170)
+    st.sidebar.caption('Evidence-led scam investigation')
+    st.markdown('<div class="rt-header"><div><h1>RedThread</h1><p>Scam investigation &amp; evidence correlation</p></div><span>RESEARCH WORKSPACE</span></div>',unsafe_allow_html=True)
+
+def provider_settings():
+    with st.sidebar:
+        with st.expander('Service connections',expanded=False):
+            st.caption('Use your own keys. They are held in this browser session and are never added to the repository.')
+            fire=st.text_input('Firecrawl API key',type='password',key='fire_key')
+            gem=st.text_input('Gemini API key',type='password',key='gem_key')
+            model=st.text_input('Gemini model',value='gemini-3.8-flash',key='gem_model')
+            vt=st.text_input('VirusTotal API key',type='password',key='vt_key')
+            st.markdown('[Firecrawl](https://firecrawl.dev/) · [Google AI Studio](https://aistudio.google.com/apikey) · [VirusTotal](https://www.virustotal.com/gui/my-apikey)')
+    return fire,gem,model,vt
+
+def intake(fire,gem,model,vt):
+    st.subheader('Submit evidence')
+    st.caption('Describe what happened, paste an anonymized conversation, or attach screenshots. Redact names, contact details, account numbers, faces and verification codes before uploading.')
+    with st.expander('Attach screenshots',expanded=False):
+        images=st.file_uploader('PNG, JPG or WebP · up to 3 images, 3 MB each',type=['png','jpg','jpeg','webp'],accept_multiple_files=True)
+        consent=st.checkbox('I have redacted the images and consent to sending them to Gemini for transcription.')
+        if st.button('Extract screenshot text',disabled=not (images and consent and gem),use_container_width=True):
+            try:
+                with st.spinner('Reading screenshots…'):
+                    text=transcribe([(im.type,im.getvalue()) for im in images],gem,model)
+                    st.session_state.case_story=(st.session_state.get('case_story','')+'\n\n'+text).strip()
+                st.success('Text extracted. Review and correct it before submitting.')
+            except (Exception) as exc:
+                st.error(str(exc) if isinstance(exc,ValueError) else 'Screenshot extraction failed. Check Gemini access or paste the relevant text manually.')
+        if images and not gem: st.caption('Enter a Gemini key under Service connections to read screenshots.')
+    story=st.text_area('Incident description / reviewed screenshot text',height=145,key='case_story',placeholder='Example: I received a job offer on WhatsApp and was asked to pay a registration fee before starting.')
+    domain=st.text_input('Public website to check (optional)',placeholder='example.com',help='Enter a public business website, not a person’s name, handle or private link.')
+    c1,c2=st.columns(2)
+    with c1:
+        research=st.checkbox('Research public reports',value=True,help='Only a generic scam topic and the explicitly supplied public domain are sent to Firecrawl.')
+        reddit=st.checkbox('Include Reddit discussions',value=True,disabled=not research)
+    with c2:
+        ai=st.checkbox('Use Gemini for evidence extraction',value=False,disabled=not bool(gem),help='The redacted evidence text and public excerpts will be sent to Gemini if enabled.')
+        reputation=st.checkbox('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),help='Sends only the supplied public domain to VirusTotal.')
+    if research and not fire: st.caption('Public search may require a Firecrawl key. Local evidence analysis still works without one.')
+    if st.button('Investigate',type='primary',use_container_width=True):
+        try:
+            with st.spinner('Extracting evidence and researching public sources…'):
+                result=investigate(story,domain,fire,gem if ai else '',model,research,reddit,vt if reputation else '')
+            st.session_state.result=result
+            st.session_state.case_revision=st.session_state.get('case_revision',0)+1
+        except ValueError as exc: st.error(str(exc))
+        except Exception: st.error('Investigation could not finish. Check the service settings and try again.')
+    return st.session_state.get('result')
+
+def render():
+    st.set_page_config(page_title='RedThread',layout='wide',initial_sidebar_state='expanded')
+    header()
+    with st.sidebar:
+        mode=st.radio('Workspace',['Investigation','Example case'],label_visibility='collapsed')
+    fire,gem,model,vt=provider_settings()
+    with st.sidebar:
+        st.divider()
+        st.caption('Public reports and extracted claims are not proof. RedThread does not identify or track private individuals.')
+    if mode=='Investigation':
+        result=intake(fire,gem,model,vt)
+        if result is None:
+            st.divider()
+            st.subheader('Investigation results')
+            st.caption('Submit evidence to build a case graph. No API keys are required for local text analysis. The example case includes a ready-to-explore graph.')
+            return
+        reports,rep,queries,warnings=result
+        case_id='C01'; key='case'+str(st.session_state.get('case_revision',0))
+        for message in warnings: st.warning(message)
+        if queries:
+            with st.expander('Public research queries'):
+                for query in queries: st.text(query)
+        if not queries: st.caption('Local evidence analysis only; public research was not requested.')
+        elif len(reports)==1: st.caption('No usable public report excerpts were returned. This does not establish safety.')
+    else:
+        reports=demo(); rep=None; case_id='R01'; key='example'
+        st.caption('Example case · synthetic incident reports and reserved .example domains. No live research.')
+    with st.expander('Evidence review and graph controls',expanded=False):
+        other=[r.id for r in reports if r.id!=case_id]
+        ids=st.multiselect('Included public / example reports',other,default=other,key=key+'ids')
+        active=[r for r in reports if r.id==case_id or r.id in ids]
+        domains=sorted({d for r in active for d in r.domains})
+        reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' else [],key=key+'domains',help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
+        pairs=list(combinations([r.id for r in active],2))
+        independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
+        filters=st.multiselect('Visible node types',list(COLORS),default=list(COLORS),key=key+'filters')
+        inferred=st.checkbox('Show inferred relationships',True,key=key+'inferred')
+    base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
+    graph,derived=infer(base); finding=assessment(graph,case_id)
+    associations=list(graph.subject_objects(N.possibleAssociation))
+    st.divider()
+    st.subheader('Case analysis')
+    graphcol,details=st.columns([2.25,1],gap='medium')
+    with graphcol:
+        draw(graph,active,case_id,filters,inferred)
+        st.caption('Outlined nodes = entities. Solid lines = asserted facts. Dashed lines = inferred relationships. Select nodes to inspect evidence.')
+    with details:
+        st.markdown('##### Assessment')
+        st.markdown('**'+finding['status']+'**')
+        st.write(finding['action'])
+        for p in finding['patterns']: st.text(p)
+        st.caption('Rule-based precaution, not a probability or a finding of fraud. An unresolved case is not necessarily safe.')
+        st.divider()
+        c1,c2=st.columns(2)
+        c1.metric('Reports',len(active)); c2.metric('Derived facts',len(derived))
+        c1.metric('Public pattern matches',finding['public_matches']); c2.metric('Domain mentions',finding['domain_matches'])
+        st.caption(f'{len(associations)} reviewed association lead(s) · {len(base)} asserted RDF triples')
+        if rep:
+            st.markdown('##### Domain reputation')
+            st.text(rep['domain'])
+            st.write(f"{rep['malicious']} malicious / {rep['suspicious']} suspicious detections")
+            st.caption(f"{rep['harmless']} harmless / {rep['undetected']} undetected. Vendor signals are not a scam probability.")
+            if rep['reputation'] is not None: st.caption('VirusTotal community reputation: '+str(rep['reputation']))
+        else: st.caption('No domain reputation report available.')
+    evidence,findings,rules,triples=st.tabs(['Source evidence','Inferred relationships','Logic rules','Knowledge base'])
+    with evidence:
+        st.caption('Public search results are excerpts, not verified full reports. Exact phrases support extracted candidate facts, but their meaning still requires review.')
+        for r in active:
+            with st.expander(r.id+' / '+r.title[:100],expanded=r.id==case_id):
+                st.caption(r.method)
+                st.text(r.text)
+                if r.source.startswith(('https://','http://')):
+                    st.text('Source: '+r.source)
+                for name in ('tactics','domains','platforms'):
+                    values=getattr(r,name)
+                    if values: st.dataframe([{'Type':name.title(),'Entity':k,'Evidence':v} for k,v in values.items()],hide_index=True,use_container_width=True)
+    with findings:
+        if not associations: st.caption('No reviewed association under current rules. Similarity alone is insufficient.')
+        for x,y in associations:
+            st.text(label(graph,x)+' / '+label(graph,y)); st.json(explain(graph,x,y))
+        st.dataframe([{'Subject':label(graph,x),'Relation':str(p).rsplit('/',1)[-1],'Object':label(graph,y),'Rule':rule} for (x,p,y),rule in derived.items()],use_container_width=True,hide_index=True)
+    with rules:
+        st.caption('SPARQL CONSTRUCT rules apply to the RDF graph until no new facts can be derived. Withdrawing evidence recomputes the closure.')
+        for title,rule in RULES.items():
+            st.markdown('**'+title+'**')
+            st.code('PREFIX rt: <https://redthread.example/ontology/>\n'+rule,language='sparql')
+    with triples:
+        st.download_button('Export RDF / Turtle',graph.serialize(format='turtle'),file_name='redthread.ttl',mime='text/turtle')
+        st.dataframe([{'Subject':str(s),'Predicate':str(p),'Object':str(o),'Status':'Inferred' if (s,p,o) in derived else 'Asserted'} for s,p,o in sorted(graph,key=lambda t:tuple(map(str,t)))],hide_index=True,use_container_width=True)

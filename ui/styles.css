@@ -1,0 +1,18 @@
+:root{--rt-bg:#101216;--rt-surface:#191e25;--rt-line:#303641;--rt-ink:#f0f1f4;--rt-muted:#a9b2bf;--rt-red:#e76666}
+.block-container{padding:1.4rem 2.25rem 3rem;max-width:1500px}
+[data-testid="stSidebar"]{border-right:1px solid var(--rt-line)}
+[data-testid="stSidebar"] [data-testid="stImage"]{margin:0 0 .4rem}
+.rt-header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--rt-line);padding:0 0 1.2rem;margin:0 0 1.6rem;gap:1rem}
+.rt-header h1{padding:0;margin:0;font-size:2.15rem;font-weight:650;letter-spacing:-.035em;line-height:1.1;color:var(--rt-ink)}
+.rt-header p{margin:.5rem 0 0;color:var(--rt-muted);font-size:.95rem}
+.rt-header span{font-size:.68rem;letter-spacing:.085em;color:var(--rt-muted);white-space:nowrap}
+[data-testid="stMetric"]{border:1px solid var(--rt-line);border-radius:8px;padding:10px 12px;background:var(--rt-surface);min-width:0}
+[data-testid="stMetricValue"]{font-size:1.7rem;font-variant-numeric:tabular-nums}
+[data-testid="stMetricLabel"]{font-size:.78rem}
+[data-testid="stExpander"] details{border-color:var(--rt-line)}
+.stButton button{font-weight:600;min-height:2.5rem}
+[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea{line-height:1.5}
+[data-testid="stCaptionContainer"]{color:var(--rt-muted)}
+a{color:#f08b8b;text-underline-offset:3px}
+::selection{background:#8d4147;color:#fff}
+@media(max-width:760px){.block-container{padding:1rem .85rem 2rem}.rt-header{align-items:flex-start}.rt-header span{display:none}.rt-header h1{font-size:1.8rem}}
