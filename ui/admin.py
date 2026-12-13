@@ -10,7 +10,7 @@ import time
 from collections import deque
 from threading import Lock
 import streamlit as st
-from ai_client import DEFAULT_MODEL
+from ai_client import DEFAULT_MODEL, SECOND_MODEL
 
 SESSION_TTL = 3600
 FAILURE_WINDOW = 120
@@ -82,9 +82,10 @@ def logout():
 def credentials():
     """Fail closed on each render. Never expose raw secrets in widgets."""
     if not authorized():
-        return '', '', DEFAULT_MODEL, ''
+        return '', '', DEFAULT_MODEL, '', '', SECOND_MODEL
     return (secret('FIRECRAWL_API_KEY'),secret('APINEX_API_KEY'),
-            secret('APINEX_MODEL',DEFAULT_MODEL),secret('VIRUSTOTAL_API_KEY'))
+            secret('APINEX_MODEL',DEFAULT_MODEL),secret('VIRUSTOTAL_API_KEY'),
+            secret('APINEX_API_KEY_2'),secret('APINEX_MODEL_2',SECOND_MODEL))
 
 def render():
     with st.sidebar:

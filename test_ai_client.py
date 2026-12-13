@@ -1,5 +1,6 @@
 from unittest.mock import patch, Mock
-from ai_client import chat, parse_json, BASE_URL
+from ai_client import chat, parse_json, BASE_URL, routed_chat
+import requests
 from investigation import transcribe
 
 def test():
@@ -15,6 +16,10 @@ def test():
         payload=post.call_args.kwargs['json']
         assert payload['messages'][1]['content'][1]['image_url']['url']=='data:image/png;base64,YWJj'
     assert parse_json('[{"id":"C01"}]')[0]['id']=='C01'
+    with patch('ai_client.chat',side_effect=[requests.Timeout(), '[{"id":"C01"}]']) as call:
+        value,model=routed_chat('primary','free/gemini-4-hydrogen','system','case',fallback=('secondary','free/glm-5.3-flash'),json_output=True)
+        assert value[0]['id']=='C01' and model=='free/glm-5.3-flash'
+        assert call.call_count==2
     print('PASS: APINex transport, multimodal payload and JSON decoding.')
 
 if __name__=='__main__': test()

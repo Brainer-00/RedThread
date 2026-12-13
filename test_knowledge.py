@@ -28,6 +28,13 @@ def test():
     assert assessment(g,'C01')['reputation_flag']
     assert public_domain('https://www.test-site.com/path')=='www.test-site.com'
     assert all('sample-test.example' not in q for q,_ in research_queries(case,'',True))
+    campaign=extract_local(Report('C01','Case','A compromised Discord account sent a MrBeast giveaway promoting a crypto casino.'))
+    graph,_=infer(build([campaign],case_id='C01'))
+    result=assessment(graph,'C01')
+    assert result['status']=='Precaution advised' and result['account_review']
+    assert 'Celebrity giveaway lure' in result['patterns']
+    assert any('MrBeast' in q for q,_ in research_queries(campaign,'',True))
+    assert any('revoke unfamiliar sessions' in s for s in result['next_steps'])
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

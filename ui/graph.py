@@ -8,8 +8,8 @@ from pyvis.network import Network
 from rdflib import RDF, RDFS
 from knowledge import N, entity
 
-BRANDS={'Reddit':('reddit','FF4500'),'WhatsApp':('whatsapp','25D366'),'Telegram':('telegram','26A5E4'),'Instagram':('instagram','E4405F'),'Facebook':('facebook','0866FF'),'VirusTotal':('virustotal','8A91F5'),'Trustpilot':('trustpilot','00B67A'),'YouTube':('youtube','FF3333')}
-HOST_BRANDS={'reddit.com':'Reddit','whatsapp.com':'WhatsApp','telegram.org':'Telegram','t.me':'Telegram','instagram.com':'Instagram','facebook.com':'Facebook','virustotal.com':'VirusTotal','trustpilot.com':'Trustpilot','youtube.com':'YouTube'}
+BRANDS={'Discord':('discord','5865F2'),'Reddit':('reddit','FF4500'),'WhatsApp':('whatsapp','25D366'),'Telegram':('telegram','26A5E4'),'Instagram':('instagram','E4405F'),'Facebook':('facebook','0866FF'),'VirusTotal':('virustotal','8A91F5'),'Trustpilot':('trustpilot','00B67A'),'YouTube':('youtube','FF3333')}
+HOST_BRANDS={'discord.com':'Discord','reddit.com':'Reddit','whatsapp.com':'WhatsApp','telegram.org':'Telegram','t.me':'Telegram','instagram.com':'Instagram','facebook.com':'Facebook','virustotal.com':'VirusTotal','trustpilot.com':'Trustpilot','youtube.com':'YouTube'}
 
 def source_brand(host):
     host=(host or '').lower()

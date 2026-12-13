@@ -7,6 +7,7 @@ from knowledge import N, RULES, build, infer, demo, explain
 from investigation import investigate, transcribe, assessment
 from ui.graph import draw, label, COLORS
 from ai_client import DEFAULT_MODEL, check_connection, interpretation
+from ui.evidence import show_source
 from ui.admin import render as admin_login, authorized
 
 HERE=Path(__file__).resolve().parent
@@ -19,13 +20,14 @@ def header():
     st.markdown('<div class="rt-header"><div><h1>RedThread</h1><p>Scam investigation &amp; evidence correlation</p></div><span>CASE WORKSPACE</span></div>',unsafe_allow_html=True)
 
 def provider_settings():
-    fire,gem,model,vt=admin_login()
+    fire,gem,model,vt,second,second_model=admin_login()
     if authorized():
         with st.sidebar:
             with st.expander('Service status',expanded=False):
-                for label,key in [('Firecrawl',fire),('APINex',gem),('VirusTotal',vt)]:
+                for label,key in [('Firecrawl',fire),('APINex / primary',gem),('APINex / secondary',second),('VirusTotal',vt)]:
                     st.write(label+': '+('Configured' if key else 'Not configured'))
-                st.caption('Model: '+model)
+                st.caption('Primary: '+model)
+                st.caption('Secondary: '+second_model)
                 if st.button('Test AI connection',disabled=not bool(gem),use_container_width=True):
                     if not authorized(): st.stop()
                     try:
@@ -34,11 +36,17 @@ def provider_settings():
                         st.success('Model responded successfully.')
                     except Exception:
                         st.error('Connection failed. Check server secrets, model ID and allowance.')
+                if st.button('Test secondary AI',disabled=not bool(second),use_container_width=True):
+                    if not authorized(): st.stop()
+                    try:
+                        check_connection(second,second_model)
+                        st.success('Secondary model responded.')
+                    except Exception: st.error('Secondary connection failed.')
     else:
         st.sidebar.caption('Local analysis and example cases are available without signing in.')
-    return fire,gem,model,vt
+    return fire,gem,model,vt,second,second_model
 
-def intake(fire,gem,model,vt):
+def intake(fire,gem,model,vt,second,second_model):
     st.subheader('Submit evidence')
     st.caption('Describe what happened, paste an anonymized conversation, or attach screenshots. Redact names, contact details, account numbers, faces and verification codes before uploading.')
     if not authorized(): st.caption('Live research, AI and reputation checks require administrator access.')
@@ -49,7 +57,7 @@ def intake(fire,gem,model,vt):
             if not authorized(): st.stop()
             try:
                 with st.spinner('Reading screenshots…'):
-                    text=transcribe([(im.type,im.getvalue()) for im in images],gem,model)
+                    text=transcribe([(im.type,im.getvalue()) for im in images],gem,model,fallback=(second,second_model) if second else None)
                     st.session_state.case_story=(st.session_state.get('case_story','')+'\n\n'+text).strip()
                 st.success('Text extracted. Review and correct it before submitting.')
             except (Exception) as exc:
@@ -66,10 +74,21 @@ def intake(fire,gem,model,vt):
         reputation=st.toggle('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),key='rep_admin' if authorized() else 'rep_public',help='Sends only the supplied public domain to VirusTotal.')
     if st.button('Investigate',type='primary',use_container_width=True):
         try:
-            with st.spinner('Extracting evidence and researching public sources…'):
-                # Recheck authorization at the point of use; disabled widgets alone are not security.
+            with st.status('Starting investigation',expanded=True) as activity:
+                found=st.empty()
+                discovered=[]
+                def progress(message,source=None):
+                    activity.update(label=message)
+                    if source:
+                        discovered.append(source)
+                        with found.container():
+                            st.caption(str(len(discovered))+' source results found so far')
+                            for row in discovered[-6:]:
+                                st.text((urlsplit(row.source).hostname or 'Public source')+' / '+row.title[:100])
+                    else: st.caption(message)
                 live=authorized()
-                result=investigate(story,domain,fire if live else '',gem if live and ai else '',model,bool(live and fire and research),bool(live and fire and reddit),vt if live and reputation else '')
+                result=investigate(story,domain,fire if live else '',gem if live and ai else '',model,bool(live and fire and research),bool(live and fire and reddit),vt if live and reputation else '',second if live and ai else '',second_model,progress)
+                activity.update(label='Evidence collected · building knowledge graph',state='complete',expanded=False)
             st.session_state.result=result
             st.session_state.pop('ai_notes',None)
             st.session_state.case_revision=st.session_state.get('case_revision',0)+1
@@ -82,12 +101,12 @@ def render():
     header()
     with st.sidebar:
         mode=st.radio('Workspace',['Investigation','Example case'],label_visibility='collapsed')
-    fire,gem,model,vt=provider_settings()
+    fire,gem,model,vt,second,second_model=provider_settings()
     with st.sidebar:
         st.divider()
         st.caption('Public reports and extracted claims are not proof. RedThread does not identify or track private individuals.')
     if mode=='Investigation':
-        result=intake(fire,gem,model,vt)
+        result=intake(fire,gem,model,vt,second,second_model)
         if result is None:
             st.divider()
             st.subheader('Investigation results')
@@ -129,6 +148,8 @@ def render():
         st.write(finding['action'])
         for p in finding['patterns']: st.text(p)
         st.caption('Rule-based precaution, not a probability or a finding of fraud. An unresolved case is not necessarily safe.')
+        with st.expander('Recommended next steps',expanded=True):
+            for i,step in enumerate(finding['next_steps'],1): st.write(str(i)+'. '+step)
         st.divider()
         c1,c2=st.columns(2)
         c1.metric('Reports',len(active)); c2.metric('Derived facts',len(derived))
@@ -150,7 +171,7 @@ def render():
                 if not authorized(): st.stop()
                 try:
                     with st.spinner('Preparing interpretation…'):
-                        note=interpretation(gem,model,next(r for r in active if r.id==case_id),finding,active)
+                        note=interpretation(second or gem,second_model if second else model,next(r for r in active if r.id==case_id),finding,active,fallback=(gem,model) if second and gem else None)
                     st.session_state.ai_notes=(note_key,note)
                 except Exception: st.error('AI interpretation unavailable. The rule assessment remains valid.')
             saved=st.session_state.get('ai_notes')
@@ -161,9 +182,10 @@ def render():
         for r in active:
             with st.expander(r.id+' / '+r.title[:100],expanded=r.id==case_id):
                 st.caption(r.method)
-                st.text(r.text)
                 if r.source.startswith(('https://','http://')):
-                    st.text('Source: '+r.source)
+                    blocked=next((set(x.domains) for x in active if x.id==case_id),set())-{'discord.com','reddit.com','instagram.com','facebook.com','whatsapp.com','youtube.com'}
+                    show_source(r,blocked)
+                else: st.text(r.text)
                 for name in ('tactics','domains','platforms'):
                     values=getattr(r,name)
                     if values: st.dataframe([{'Type':name.title(),'Entity':k,'Evidence':v} for k,v in values.items()],hide_index=True,use_container_width=True)

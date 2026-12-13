@@ -25,9 +25,12 @@ python -m streamlit run app.py
 
 Brand marks are loaded only for a fixed allowlist from Simple Icons CDN, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
 
-No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Public report snippets are unverified. Source links are displayed as text to avoid encouraging visits to suspicious sites.
+No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Public report snippets are unverified. Known public reporting and official help sources have clickable links. Other URLs are displayed as text; suspected destinations are not linked.
 
 ## AI gateway
+
+Gemini 4 Hydrogen handles submitted evidence; GLM-5.3 Flash is the preferred public-excerpt and explanation model. Both support vision according to the APINex catalog. A failed request can retry once on the other configured route. Source analysis is batched into groups of three. Model IDs and both keys are set in server secrets. The primary and secondary keys may share provider quotas if issued under the same account. Firecrawl performs actual retrieval; models only interpret evidence. The app reports real progress events as sources arrive.
+
 
 APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Use Test AI connection before submitting evidence. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
 
@@ -45,7 +48,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - knowledge.py: RDF representation and SPARQL forward-chaining rules
 - test_knowledge.py: repeatable checks for inference and evidence withdrawal
 
-RDF assertions include source provenance and exact matching excerpts. Nine SPARQL CONSTRUCT rules compute a finite positive-rule closure. R1–R4 infer pattern overlap, shared reviewed indicators, possible associations and review requirements. R5–R9 derive warning combinations, public pattern and domain mentions, scanner reputation signals and precaution recommendations. No numeric scam probability, culprit attribution or full OWL inference is claimed. Source independence and domain specificity remain human-reviewed.
+RDF assertions include source provenance and exact matching excerpts. Ten SPARQL CONSTRUCT rules compute a finite positive-rule closure. R1–R4 infer pattern overlap, shared reviewed indicators, possible associations and review requirements. R5–R10 derive warning combinations, public pattern and domain mentions, scanner reputation signals and precaution recommendations. No numeric scam probability, culprit attribution or full OWL inference is claimed. Source independence and domain specificity remain human-reviewed.
 
 A reported tactic or matching mention does not prove fraud. VirusTotal vendor detections are a reputation signal, not a probability. Lack of matches does not mean a website is safe.
 
@@ -59,6 +62,8 @@ APINEX_API_KEY = "replace-with-key"
 APINEX_MODEL = "free/gemini-4-hydrogen"
 FIRECRAWL_API_KEY = "replace-with-key"
 VIRUSTOTAL_API_KEY = "replace-with-key"
+APINEX_API_KEY_2 = "replace-with-second-key"
+APINEX_MODEL_2 = "free/glm-5.3-flash"
 ~~~
 
 Admin sessions expire after one hour. Sign out clears the current session. Login attempts are throttled within the running application process. This lightweight single-admin gate is suitable for the university deployment, not a substitute for production identity management.

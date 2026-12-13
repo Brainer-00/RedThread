@@ -10,8 +10,11 @@ TACTICS = {
     'urgency': 'Artificial urgency', 'credential_request': 'Credential request',
     'guaranteed_returns': 'Guaranteed returns', 'fake_job': 'Fake job offer',
     'fake_delivery': 'Fake delivery', 'investment': 'Investment solicitation',
+    'giveaway': 'Prize or giveaway lure', 'crypto_casino': 'Crypto casino promotion',
+    'account_compromise': 'Reported account compromise', 'celebrity_claim': 'Celebrity endorsement claim',
+    'task_deposit': 'Deposit to unlock tasks', 'download_request': 'Download request',
 }
-PLATFORMS = {'WhatsApp', 'Telegram', 'Email', 'SMS', 'Facebook', 'Instagram', 'Reddit'}
+PLATFORMS = {'WhatsApp', 'Telegram', 'Email', 'SMS', 'Facebook', 'Instagram', 'Reddit', 'Discord', 'YouTube', 'X'}
 DOMAIN = re.compile(r'(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})(?![\w-]|\.[\w])', re.I)
 
 @dataclass
@@ -91,6 +94,10 @@ RULES = {
         (<https://redthread.example/ontology/tactic/advance_fee> <https://redthread.example/ontology/tactic/fake_job> "Advance-fee recruitment")
         (<https://redthread.example/ontology/tactic/urgency> <https://redthread.example/ontology/tactic/credential_request> "Urgent credential request")
         (<https://redthread.example/ontology/tactic/guaranteed_returns> <https://redthread.example/ontology/tactic/investment> "Guaranteed-return investment")
+        (<https://redthread.example/ontology/tactic/giveaway> <https://redthread.example/ontology/tactic/celebrity_claim> "Celebrity giveaway lure")
+        (<https://redthread.example/ontology/tactic/giveaway> <https://redthread.example/ontology/tactic/crypto_casino> "Crypto casino giveaway lure")
+        (<https://redthread.example/ontology/tactic/giveaway> <https://redthread.example/ontology/tactic/account_compromise> "Giveaway distributed via reportedly compromised account")
+        (<https://redthread.example/ontology/tactic/fake_job> <https://redthread.example/ontology/tactic/task_deposit> "Task deposit scheme")
       } }''',
     'R6 · Public pattern match': '''CONSTRUCT { ?a rt:publicPatternMatch ?b } WHERE {
       ?a rt:submittedCase true . ?b rt:publicReport true .
@@ -101,6 +108,8 @@ RULES = {
     'R8 · Reputation signal': '''CONSTRUCT { ?a rt:reputationFlag true } WHERE {
       ?a rt:submittedCase true ; rt:checkedDomain ?d .
       ?d rt:maliciousDetections ?m ; rt:suspiciousDetections ?s . FILTER(?m > 0 || ?s > 0) }''',
+    'R10 · Account security review': '''CONSTRUCT { ?a rt:accountSecurityReview true } WHERE {
+      ?a rt:submittedCase true ; rt:usesTactic <https://redthread.example/ontology/tactic/account_compromise> . }''',
     'R9 · Precaution recommendation': '''CONSTRUCT { ?a rt:cautionRecommended true } WHERE {
       ?a rt:submittedCase true .
       { ?a rt:warningPattern ?p } UNION { ?a rt:reputationFlag true } }''',
