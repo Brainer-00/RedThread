@@ -94,7 +94,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                 publisher=next((d for d in PUBLISHERS if host==d or host.endswith('.'+d)),None)
                 if publisher: image='https://www.google.com/s2/favicons?sz=64&domain='+publisher
             related=[]
-            if r: related=[{'id':r.id,'title':r.title,'url':url,'host':host,'kind':r.source_kind,
+            if r: related=[{'id':r.id,'title':r.title,'url':url,'host':host,'kind':r.source_kind,'date':r.published,'date_origin':r.date_origin,
                             'direct':bool(url and source_link(url,blocked)),
                             'openable':bool(url and report_destination(url,blocked)),
                             'excerpt':r.text[:1900]}]
@@ -103,7 +103,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                     if txt in q.platforms or txt in q.domains or txt in q.campaigns or any(txt==label(g,entity('tactic',t)) for t in q.tactics):
                         u=q.source if q.source.startswith('https://') else ''
                         if u: related.append({'id':q.id,'title':q.title,'url':u,'host':urlsplit(u).hostname or '',
-                            'kind':q.source_kind,'direct':source_link(u,blocked),'openable':report_destination(u,blocked),'excerpt':q.text[:1900]})
+                            'kind':q.source_kind,'date':q.published,'date_origin':q.date_origin,'direct':source_link(u,blocked),'openable':report_destination(u,blocked),'excerpt':q.text[:1900]})
             name='Your evidence' if focus else (r.title if typ=='Report' and r else txt.removeprefix('www.'))
             if len(name)>29: name=name[:26]+'…'
             meta[str(node)]={'title':r.title if r and not focus and typ=='Report' else txt,'type':'Submitted case' if focus else typ,

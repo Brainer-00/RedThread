@@ -217,7 +217,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             emit('Reading source · '+host,stage='articles')
             try:
                 read_public_source(row,fire_key,blocked)
-                if row.source_kind=='Article excerpt': emit('Read public article · '+host)
+                if row.source_kind.startswith('Article passage'): emit('Read public article · '+host)
             except (requests.RequestException,ValueError,KeyError,TypeError):
                 emit('Article unavailable · retaining search excerpt · '+host)
         if records and gem_key:

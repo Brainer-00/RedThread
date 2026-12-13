@@ -62,6 +62,7 @@ def intake(fire,gem,model,vt,second,second_model):
         clicked=st.button('Investigate',type='primary',use_container_width=True,disabled=not enabled)
     activity=None
     if clicked:
+        st.session_state.pop('result',None)
         activity=InvestigationActivity()
         try:
             live=authorized()
@@ -111,7 +112,7 @@ def render():
     else:
         reports=demo(); rep=None; note=''; case_id='R01'; key='example'
         st.caption('Example case · synthetic incident reports and reserved .example domains. No live research.')
-    with st.expander('Evidence review and graph controls',expanded=False):
+    with st.expander('Advanced evidence review and KRR controls',expanded=False):
         other=[r.id for r in reports if r.id!=case_id]
         case=next(r for r in reports if r.id==case_id)
         default_ids=other if mode=='Example case' else [r.id for r in reports if r.id!=case_id and relevance(case,r)!='Background / unmatched']
@@ -170,6 +171,7 @@ def render():
         for r in reports:
             tag='Submitted evidence' if r.id==case_id else relevance(next(x for x in reports if x.id==case_id),r)
             with st.expander(r.title[:110]+' · '+tag,expanded=r.id==case_id):
+                if r.id!=case_id: st.caption('Source reference: '+r.id)
                 st.caption(r.method+' · '+r.source_kind)
                 if r.source.startswith(('https://','http://')):
                     blocked=next((set(x.domains) for x in reports if x.id==case_id),set())-{'discord.com','reddit.com','instagram.com','facebook.com','whatsapp.com','youtube.com'}

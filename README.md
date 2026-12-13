@@ -43,7 +43,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
 - ui/progress.py: native live research status and worker-to-UI activity timeline
-- ui/timeline.py: dated publication activity and links
+- ui/timeline.py: dated publication activity and links (relative provider dates marked approximate)
 - ui/graph_panel.html: graph controls, evidence inspector and source navigation
 - ui/styles.css and ui/assets: presentation assets
 - investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment

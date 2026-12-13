@@ -66,6 +66,11 @@ def test():
     from sources import is_social_post
     assert not is_social_post('https://www.reddit.com/r/Scams','reddit.com')
     assert is_social_post('https://www.instagram.com/p/example/','instagram.com')
+    from sources import search_publication_date, article_date
+    assert search_publication_date('2025-05-12')[0]=='2025-05-12'
+    assert 'approximate' in search_publication_date('2 days ago')[1]
+    assert article_date({},'Published: June 12, 2025\nText')[0]=='2025-06-12'
+    assert article_date({},'Scam happened on June 12, 2025')[0]==''
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

@@ -73,7 +73,7 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
     const facts=by('rt-facts');facts.replaceChildren();item.facts.forEach(f=>facts.appendChild(el('span','',f)));
     const links=by('rt-links');links.replaceChildren();
     for(const source of item.links){
-      const row=el('div','rt-link');row.append(el('div','rt-link-title',source.title),el('div','rt-link-meta',[source.host,source.kind].filter(Boolean).join(' / ')));
+      const row=el('div','rt-link');row.append(el('div','rt-link-title',source.title),el('div','rt-link-meta',[source.id,source.host,source.kind,source.date,source.date_origin].filter(Boolean).join(' / ')));
       if(source.url){
         const actions=el('div','rt-link-actions');
         if(source.openable||source.direct){

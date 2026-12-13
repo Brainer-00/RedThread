@@ -1,6 +1,6 @@
 """Public search and bounded evidence extraction. Never fetch suspicious indicator URLs."""
 import json, re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse, urlsplit
 import requests
 from knowledge import Report, TACTICS, PLATFORMS, DOMAIN
@@ -49,6 +49,30 @@ PUBLIC_CAMPAIGNS={'MrBeast':r'\bmr\.?\s*beast\b','PayPal':r'\bpaypal\b','Microso
 def campaign_names(text):
     return [n for n,p in PUBLIC_CAMPAIGNS.items() if re.search(p,text,re.I)]
 
+
+def search_publication_date(value):
+    exact=publication_date(value)
+    if exact: return exact,'Search provider'
+    if isinstance(value,str):
+        match=re.fullmatch(r'(\d+)\s+(hour|day|week)s?\s+ago',value.strip(),re.I)
+        if match and int(match[1])<=1000:
+            n=int(match[1]); unit=match[2].lower()
+            delta={'hour':timedelta(hours=n),'day':timedelta(days=n),'week':timedelta(weeks=n)}[unit]
+            estimate=(datetime.utcnow()-delta).date()
+            return estimate.isoformat(),'Search provider relative date (approximate)'
+    return '',''
+
+def article_date(metadata,markdown):
+    for field in ('publishedTime','article:published_time','datePublished','publishedDate'):
+        result=publication_date(metadata.get(field))
+        if result: return result,'Article publication metadata'
+    # Only a date explicitly labeled as published, never a date mentioned in a story.
+    for line in markdown[:3000].splitlines():
+        match=re.search(r'(?i)\b(?:published|posted)\s*(?:on|:)?\s*(\d{4}-\d{2}-\d{2}|[A-Za-z]+\s+\d{1,2},\s+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4})',line)
+        if match:
+            result=publication_date(match[1])
+            if result: return result,'Article publication label'
+    return '',''
 
 def extract_campaigns(r):
     for name,pattern in PUBLIC_CAMPAIGNS.items():
@@ -99,8 +123,8 @@ def search(query, api_key, reddit=False, limit=8):
         if scope and not (host==scope or host.endswith('.'+scope)): continue
         if scope and scope in {'reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com'}:
             if not is_social_post(url,scope): continue
-        published=publication_date(row.get('date') or row.get('publishedAt') or '')
-        seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin='Search provider' if published else ''))
+        published,date_origin=search_publication_date(row.get('date') or row.get('publishedAt') or '')
+        seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin=date_origin))
         if len(reports)>=limit: break
     return reports
 
@@ -171,10 +195,11 @@ def read_public_source(report, api_key, blocked=()):
     metadata=data.get('metadata') or {}
     final_url=metadata.get('sourceURL') or metadata.get('url') or report.source
     if not source_link(final_url,blocked): return report
-    published=publication_date(metadata.get('publishedTime') or metadata.get('article:published_time') or metadata.get('datePublished') or '')
-    if published:
-        report.published=published; report.date_origin='Article publication metadata'
     text=data.get('markdown') or ''
+    if not isinstance(text,str): return report
+    published,date_origin=article_date(metadata,text)
+    if published:
+        report.published=published; report.date_origin=date_origin
     if not isinstance(text,str) or not text.strip(): return report
     # Use literal passages, not model-written summaries; bounded source text keeps extraction fast.
     text=re.sub(r'!\[[^\]]*\]\([^)\n]+\)','',text)
@@ -186,8 +211,8 @@ def read_public_source(report, api_key, blocked=()):
     picked=sorted(ranked[:3])
     excerpt='\n\n'.join(p for _,p in picked)[:1900].strip()
     if len(excerpt)<80: return report
-    report.text=excerpt
-    report.source_kind='Article excerpt'
+    report.text='Article passage:\n'+excerpt+'\n\nSearch excerpt:\n'+report.text[:500]
+    report.source_kind='Article passage + search excerpt'
     return report
 
 
