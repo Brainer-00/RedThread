@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://redthread.streamlit.app"><img src="https://img.shields.io/badge/Live%20application-RedThread-e76666?style=flat-square" alt="Live application"></a>
   <a href="https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml"><img src="https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml/badge.svg" alt="Release checks"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 or 3.12">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/Knowledge%20representation-RDF%20%2B%20SPARQL-5b7d9f?style=flat-square" alt="RDF and SPARQL">
 </p>
 
@@ -37,78 +37,103 @@ Explore submitted evidence, reported tactics and source relationships. Select a 
 - Explainable RDF/SPARQL reasoning with evidence withdrawal.
 - Interactive graph, source inspector, publication activity analytics and RDF/Turtle export.
 
-## Run locally
+## How it works
 
-Python 3.11 or 3.12:
+1. Submit a redacted message, up to three screenshots, or a public website.
+2. Gemini extracts evidence; GLM provides a second AI route. Local Tesseract OCR handles screenshot text when vision fails.
+3. RedThread plans targeted queries and uses Firecrawl to retrieve public reports and indexed social posts. A supplied or uniquely identified public domain receives a read-only VirusTotal lookup when configured.
+4. Candidate facts are represented as RDF triples with supporting excerpts and source provenance.
+5. Eleven SPARQL CONSTRUCT rules apply forward chaining until no additional facts can be derived.
+6. Review the structured assessment, recommended actions, source links, relationship graph and publication analytics. Adjust evidence selections to recompute inference or export the knowledge graph as Turtle.
 
-~~~bash
-python -m pip install -r requirements.txt
-python test_knowledge.py
-python test_ai_client.py
-# Install tesseract-ocr locally for the independent screenshot fallback; Cloud uses packages.txt.
-python -m streamlit run app.py
-~~~
+The **Example case** provides a synthetic, no-key walkthrough of the reasoning engine.
 
-## Use RedThread
+## Technology stack
 
-1. Choose Investigation. Describe an anonymized incident or supply a public website.
-2. Upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
-3. The AI interprets screenshots, with independent Tesseract local text recognition as a fallback, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
-4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic structured answer follows symbolic reasoning. Invalid model output is rejected; failed image recognition never produces a fake text-only investigation.
-5. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
-6. Example case provides a no-key synthetic dataset.
-
-Original favicon colors are loaded only for a fixed list of public platforms and recognized publishers, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
-
-No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Search excerpts and selected public article passages are unverified claims. Up to three allowlisted publisher articles and three indexed social posts are read through Firecrawl, with a search-excerpt fallback; suspected websites are never visited. Known public reporting and official help sources have clickable links in the graph and source tab. Other public HTTPS report URLs require an explicit warning acknowledgment; suspected destinations are not linked. The graph uses stable case-centered rings, short report titles and an optional full inferred-edge view.
-
-## AI gateway
-
-Gemini 4 Hydrogen handles submitted evidence; GLM-5.3 Flash is the preferred public-excerpt and explanation model. Vision availability depends on the gateway; local Tesseract is used when both routes fail to read an image. A failed request can retry once on the other configured route. Source analysis is batched into groups of three. Model IDs and both keys are set in server secrets. The primary and secondary keys may share provider quotas if issued under the same account. Firecrawl performs search and bounded article retrieval; models only interpret evidence. The app reports actual progress events, source titles and publisher icons as sources arrive. Unrequested stages are marked as skipped, and the graph stage completes only after inference. Request read-inactivity timeouts are 120 seconds for APINex, 75 seconds for Firecrawl search, 65 seconds for public article retrieval (50-second provider-side scrape budget), and 40 seconds for VirusTotal. A timeout can still occur upstream; existing fallback and evidence preservation remain in place. These are per-request limits, not a total investigation deadline.
-
-
-APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Administrators can use Test AI connection to verify configuration. Screenshots require a vision-capable model. The automatic AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
+| Component | Implementation |
+| --- | --- |
+| Application | Python, Streamlit |
+| Evidence analysis | APINex (Gemini 4 Hydrogen, GLM-5.3 Flash), Pillow, Tesseract |
+| Public-source research | Firecrawl, Requests |
+| Domain reputation | VirusTotal |
+| Knowledge representation and reasoning | RDFLib, RDF, SPARQL |
+| Graph and analytics | Pyvis / vis-network, Altair |
+| Hosting and testing | Streamlit Community Cloud, GitHub Actions |
 
 ## Architecture
 
-- ui/admin.py: server-side admin session and secret access
-
-- app.py: entry point
-- ai_client.py: APINex transport and validated structured interpretation
-- vision.py: image normalization, vision response validation and Tesseract fallback
-- ui/workspace.py: input, state and rendering
-- ui/graph.py: interactive Pyvis graph and evidence inspector
-- ui/progress.py: native live research status and worker-to-UI activity timeline
-- ui/timeline.py: interactive cumulative publication activity chart, source distribution and links (relative provider dates marked approximate)
-- ui/graph_panel.html: graph controls, evidence inspector and source navigation
-- ui/styles.css and ui/assets: presentation assets
-- investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment
-- sources.py: public search and evidence extraction
-- knowledge.py: RDF representation and SPARQL forward-chaining rules
-- test_knowledge.py: repeatable checks for inference and evidence withdrawal
-
-RDF assertions include source provenance and exact matching excerpts. Eleven SPARQL CONSTRUCT rules compute a finite positive-rule closure. R1–R4 infer pattern overlap, shared reviewed indicators, possible associations and review requirements. R5–R11 derive warning combinations, public pattern and domain mentions, scanner reputation signals and precaution recommendations. No numeric scam probability, culprit attribution or full OWL inference is claimed. Source independence and domain specificity remain human-reviewed.
-
-A reported tactic or matching mention does not prove fraud. VirusTotal vendor detections are a reputation signal, not a probability. Lack of matches does not mean a website is safe.
-
-## Deployment
-
-Streamlit Community Cloud, main branch, app.py, Python 3.12. All visitors can use the configured external providers, image analysis, research and reasoning without signing in. Only administrators can view, test and change API settings. Provider keys remain server-side; temporary administrator overrides apply to all users until process restart. Persist changes by updating Cloud Secrets. Public investigations have a short per-session cooldown and a shared three-investigation concurrency limit; these are basic resource controls, not a hard quota or abuse-prevention guarantee. Set provider budget limits as appropriate. Configure server-side secrets in Streamlit Community Cloud > app settings > Secrets (or .streamlit/secrets.toml locally). Never commit that file.
-
-~~~toml
-ADMIN_PASSWORD = "replace-with-a-long-unique-random-password-at-least-16-characters"
-APINEX_API_KEY = "replace-with-key"
-APINEX_MODEL = "free/gemini-4-hydrogen"
-FIRECRAWL_API_KEY = "replace-with-key"
-VIRUSTOTAL_API_KEY = "replace-with-key"
-APINEX_API_KEY_2 = "replace-with-second-key"
-APINEX_MODEL_2 = "free/glm-5.3-flash"
+~~~text
+RedThread/
+├── app.py                  # Streamlit entry point
+├── investigation.py        # Investigation pipeline and assessment
+├── ai_client.py            # Model routing and structured response validation
+├── vision.py               # Image preprocessing, vision and OCR
+├── sources.py              # Public research and fact extraction
+├── knowledge.py            # RDF representation and SPARQL inference
+├── ui/                     # Interface, graph, analytics and admin settings
+├── docs/                   # Branding and application screenshots
+├── test_knowledge.py       # Knowledge and reasoning regression tests
+├── test_ai_client.py       # AI, vision and fallback regression tests
+├── requirements.txt        # Python dependencies
+└── packages.txt            # Tesseract system dependency for Streamlit Cloud
 ~~~
 
-Admin sessions expire after one hour. Sign out clears the current session. Public research remains available. Login attempts are throttled within the running application process. This lightweight single-admin gate is suitable for the university deployment, not a substitute for production identity management.
+The symbolic engine computes a finite positive-rule closure using 11 SPARQL CONSTRUCT rules. These rules derive shared tactics, warning combinations, reviewed associations, public brand and domain patterns, reputation signals and precautionary recommendations. AI extracts candidate facts and explains rule-derived findings; its final explanation does not insert facts or change the formal result. Source independence and domain specificity remain human-reviewed.
 
-References: [RDFLib](https://github.com/RDFLib/rdflib), [Pyvis](https://github.com/WestHealth/pyvis), [Firecrawl](https://docs.firecrawl.dev/features/search), [APINex](https://apinex.bond/developers/models/chat), [VirusTotal](https://docs.virustotal.com/reference/domain-info).
+### AI and research configuration
 
-## Release checks
+APINex uses the OpenAI-compatible endpoint at `https://api.apinex.bond/v1/chat/completions`. The primary model processes submitted evidence; the secondary model is preferred for public-excerpt analysis and the final explanation. An unavailable or invalid AI response can trigger the alternate route, and vision failures can fall back to local OCR.
 
-Run `python test_knowledge.py` and `python test_ai_client.py` before changing models or inference rules. For a no-key walkthrough use Example case: remove one report, inspect the resulting graph, compare the inferred facts and export the Turtle file. For a live walkthrough submit a redacted suspicious message or screenshot, inspect the source excerpts, and open Activity analytics. A sparse publication timeline is not a measurement of the frequency of actual fraud. A zero-detection VirusTotal result is not proof of safety. Public API usage is concurrency-limited and session-throttled but not a hard quota or abuse-prevention guarantee. Runtime API settings are process-local; persist settings in Streamlit Secrets.
+Firecrawl retrieves public web and news results and indexed social posts. Source analysis is batched, with bounded retrieval of up to three publisher articles and three indexed social posts. The activity panel reports actual research events. Request read-inactivity timeouts are 120 seconds for AI, 75 for search, 65 for article retrieval (50-second provider-side budget), and 40 for VirusTotal; upstream timeouts can differ.
+
+## Run locally
+
+Use Python 3.12 (the version covered by the release checks). Install Tesseract OCR through your operating system's package manager for local screenshot text recognition.
+
+~~~bash
+git clone https://github.com/Brainer-00/RedThread.git
+cd RedThread
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+~~~
+
+Local text analysis and the synthetic example case do not require API keys.
+
+### Configure optional live services
+
+Create `.streamlit/secrets.toml` locally, or enter these values in **Streamlit Community Cloud → App settings → Secrets** for deployment. Replace all placeholders with your own values; never commit secrets.
+
+~~~toml
+ADMIN_PASSWORD = "replace-with-a-unique-password-at-least-16-characters"
+APINEX_API_KEY = "your-primary-key"
+APINEX_MODEL = "free/gemini-4-hydrogen"
+APINEX_API_KEY_2 = "your-secondary-key"
+APINEX_MODEL_2 = "free/glm-5.3-flash"
+FIRECRAWL_API_KEY = "your-firecrawl-key"
+VIRUSTOTAL_API_KEY = "your-virustotal-key"
+~~~
+
+All visitors can use configured investigation services without signing in. Only administrators can view, test or change API settings. Runtime overrides last until the server restarts; persist changes through Streamlit Secrets. The two AI keys may share account-level quotas. The one-hour administrator session, login throttling, public session cooldown and three-investigation concurrency limit are lightweight safeguards, not a hard spending limit or production identity management.
+
+## Testing
+
+~~~bash
+python test_knowledge.py
+python test_ai_client.py
+~~~
+
+The [release checks](https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml) also verify Python compilation and Streamlit startup with the synthetic example. For a manual walkthrough, select **Example case**, inspect a source node, exclude a report, compare inferred facts, and export the Turtle file.
+
+## Limitations and privacy
+
+- RedThread supports investigation and precautionary decisions, not definitive fraud attribution. Similar reports do not establish a common perpetrator. No calibrated scam probability is claimed.
+- Zero VirusTotal detections do not establish that a website is legitimate. Publication analytics describe retrieved reports, not the number or frequency of actual fraud incidents. Missing dates are not invented.
+- Public social search depends on indexed content and provider availability; the application does not access private messages or bypass platform logins.
+- Redact private details before submission. AI analysis sends submitted evidence to APINex and its model provider. Inputs are held in Streamlit session state, not a project database. Search terms are limited to public research clues.
+- Suspected websites are not directly opened by the application. Recognized public source links are available for inspection; other public HTTPS source links require a warning acknowledgment.
+
+## References
+
+[RDFLib](https://github.com/RDFLib/rdflib) · [Pyvis](https://github.com/WestHealth/pyvis) · [Streamlit](https://docs.streamlit.io/) · [Altair](https://altair-viz.github.io/) · [Tesseract](https://github.com/tesseract-ocr/tesseract) · [Firecrawl](https://docs.firecrawl.dev/features/search) · [APINex](https://apinex.bond/developers/models/chat) · [VirusTotal](https://docs.virustotal.com/reference/domain-info)
+
+Repository branding is maintained in `docs/` and `ui/assets/`, including the reusable [social preview artwork](docs/social-preview.svg).

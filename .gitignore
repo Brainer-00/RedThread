@@ -1,5 +1,25 @@
+# Secrets and local environment
 .env
-.venv/
-__pycache__/
-*.pyc
+.env.*
+!.env.example
 .streamlit/secrets.toml
+.venv/
+venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
