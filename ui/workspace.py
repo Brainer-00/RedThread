@@ -8,6 +8,7 @@ from investigation import investigate, transcribe, assessment
 from ui.graph import draw, label, COLORS
 from ai_client import DEFAULT_MODEL, check_connection, interpretation
 from ui.evidence import show_source
+from sources import source_link
 from ui.admin import render as admin_login, authorized
 
 HERE=Path(__file__).resolve().parent
@@ -165,7 +166,7 @@ def render():
         if mode=='Investigation' and authorized():
             st.divider()
             st.markdown('##### AI interpretation')
-            st.caption('Optional explanation of the current evidence. Redacted case text and public excerpts will be sent to APINex. This does not alter the rule results.')
+            st.caption('Optional interpretation of the current evidence. Redacted case text and selected public passages will be sent to APINex. This does not alter rule results.')
             note_key=(key,tuple(sorted(r.id for r in active)),tuple(sorted(reviewed)),tuple(sorted(independent)))
             if st.button('Explain evidence',disabled=not bool(gem),use_container_width=True):
                 if not authorized(): st.stop()
@@ -178,7 +179,7 @@ def render():
             if saved and saved[0]==note_key: st.text(saved[1])
     evidence,findings,rules,triples=st.tabs(['Source evidence','Inferred relationships','Logic rules','Knowledge base'])
     with evidence:
-        st.caption('Public search results are excerpts, not verified full reports. Exact phrases support extracted candidate facts, but their meaning still requires review.')
+        st.caption('Results are labeled as search excerpts or selected passages read from public articles. Exact phrases support candidate facts; their meaning and source independence still require review.')
         for r in active:
             with st.expander(r.id+' / '+r.title[:100],expanded=r.id==case_id):
                 st.caption(r.method)

@@ -27,6 +27,7 @@ class Report:
     domains: dict = field(default_factory=dict)
     platforms: dict = field(default_factory=dict)
     method: str = 'manual'
+    source_kind: str = 'Search excerpt'
 
 
 def entity(kind, name):

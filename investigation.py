@@ -5,7 +5,7 @@ from urllib.parse import urlsplit, quote
 from dataclasses import replace
 import requests
 from knowledge import Report, DOMAIN, N, entity
-from sources import search, extract_ai, extract_local
+from sources import search, extract_ai, extract_local, read_public_source, source_link
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL
 
 PUBLIC_TOPICS = {
@@ -120,6 +120,22 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             except (requests.RequestException, ValueError, KeyError, TypeError):
                 warnings.append('A public search failed or was rate-limited. Results may be incomplete.')
         records=records[:10]
+        # Three public pages maximum, from distinct hosts; search excerpts are retained if reading fails.
+        blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
+        if domain: blocked.add(domain)
+        read_hosts=set()
+        for row in records:
+            host=urlsplit(row.source).hostname or ''
+            if len(read_hosts)>=3: break
+            if host in read_hosts or not source_link(row.source,blocked): continue
+            if host=='reddit.com' or host.endswith('.reddit.com'): continue
+            read_hosts.add(host)
+            emit('Reading source · '+host)
+            try:
+                read_public_source(row,fire_key,blocked)
+                if row.source_kind=='Article excerpt': emit('Read public article · '+host)
+            except (requests.RequestException,ValueError,KeyError,TypeError):
+                emit('Article unavailable · retaining search excerpt · '+host)
         if records and gem_key:
             emit('Comparing public excerpts with the submitted case')
             # Small batches avoid the previous single long request. Prefer GLM for text.

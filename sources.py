@@ -1,6 +1,6 @@
 """Public search and bounded evidence extraction. Never fetch suspicious indicator URLs."""
 import json, re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 import requests
 from knowledge import Report, TACTICS, PLATFORMS, DOMAIN
 from ai_client import routed_chat, DEFAULT_MODEL
@@ -78,3 +78,49 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
     for r in reports:
         if r.method == 'manual': extract_local(r)
     return reports
+
+
+PUBLIC_HOSTS={'reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
+
+def source_link(url, blocked=()):
+    try:
+        u=urlsplit(url); host=(u.hostname or '').lower().rstrip('.')
+        if u.scheme!='https' or u.username or u.password or u.port not in (None,443): return False
+        if any(host==x or host.endswith('.'+x) for x in blocked): return False
+        if not any(host==x or host.endswith('.'+x) for x in PUBLIC_HOSTS): return False
+        if host=='reddit.com' or host.endswith('.reddit.com'):
+            return '/comments/' in u.path
+        if host.endswith('discord.com'): return host=='support.discord.com' or u.path.startswith('/safety')
+        return bool(u.path and u.path!='/')
+    except ValueError: return False
+
+
+def read_public_source(report, api_key, blocked=()):
+    """Read a bounded excerpt of a known public publication; never visit an indicator."""
+    if not api_key or not source_link(report.source,blocked): return report
+    response=requests.post('https://api.firecrawl.dev/v2/scrape',
+        headers={'Authorization':'Bearer '+api_key},
+        json={'url':report.source,'formats':['markdown'],'onlyMainContent':True,'timeout':18000},
+        timeout=(6,25))
+    response.raise_for_status()
+    payload=response.json()
+    if not payload.get('success'): return report
+    data=payload.get('data',{})
+    metadata=data.get('metadata') or {}
+    final_url=metadata.get('sourceURL') or metadata.get('url') or report.source
+    if not source_link(final_url,blocked): return report
+    text=data.get('markdown') or ''
+    if not isinstance(text,str) or not text.strip(): return report
+    # Use literal passages, not model-written summaries; bounded source text keeps extraction fast.
+    text=re.sub(r'!\[[^\]]*\]\([^)\n]+\)','',text)
+    text=re.sub(r'\[([^\]\n]+)\]\([^)\n]+\)',r'\1',text)
+    passages=[p.strip() for p in re.split(r'\n\s*\n',text) if len(p.strip())>=55]
+    if not passages: return report
+    words=('scam','giveaway','compromis','discord','impersonat','phish','deposit','fraud','account','payment','crypto','malware','mrbeast','credential')
+    ranked=sorted(enumerate(passages),key=lambda x:(-sum(w in x[1].lower() for w in words),x[0]))
+    picked=sorted(ranked[:3])
+    excerpt='\n\n'.join(p for _,p in picked)[:1900].strip()
+    if len(excerpt)<80: return report
+    report.text=excerpt
+    report.source_kind='Article excerpt'
+    return report

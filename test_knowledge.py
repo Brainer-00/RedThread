@@ -35,6 +35,11 @@ def test():
     assert 'Celebrity giveaway lure' in result['patterns']
     assert any('MrBeast' in q for q,_ in research_queries(campaign,'',True))
     assert any('revoke unfamiliar sessions' in s for s in result['next_steps'])
+    from sources import source_link
+    assert source_link('https://www.bitdefender.com/en-us/blog/example')
+    assert not source_link('https://www.bitdefender.com/en-us/blog/example',{'bitdefender.com'})
+    assert not source_link('https://bitdefender.com.evil.example/report')
+    assert not source_link('https://reddit.com/r/example')
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()
