@@ -28,6 +28,8 @@ class Report:
     platforms: dict = field(default_factory=dict)
     method: str = 'manual'
     source_kind: str = 'Search excerpt'
+    published: str = ''  # ISO publication date supplied by the source/provider
+    date_origin: str = ''
 
 
 def entity(kind, name):
@@ -47,6 +49,8 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
             g.add((node, N.submittedCase, Literal(True)))
         elif r.source.startswith(('https://','http://')):
             g.add((node, N.publicReport, Literal(True)))
+        if r.published:
+            g.add((node, N.publicationDate, Literal(r.published)))
         if r.source:
             src = entity('source', r.source)
             add_node(src, 'Source', urlparse(r.source).hostname or 'Demo source')
@@ -61,6 +65,10 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
                 add_node(ev, 'Evidence', 'Source excerpt')
                 g.add((ev, N.supportsReport, node)); g.add((ev, N.supportsEntity, target))
                 g.add((ev, N.quote, Literal(evidence)))
+    if case_id:
+        for r in reports:
+            if r.id!=case_id and r.source.startswith(('https://','http://')):
+                g.add((entity('report',case_id),N.retrievedReport,entity('report',r.id)))
     # Only human-reviewed, case-specific domains count as stronger evidence.
     for domain in reviewed_domains:
         node = entity('domain', domain)

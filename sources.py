@@ -1,5 +1,6 @@
 """Public search and bounded evidence extraction. Never fetch suspicious indicator URLs."""
 import json, re
+from datetime import date, datetime
 from urllib.parse import urlparse, urlsplit
 import requests
 from knowledge import Report, TACTICS, PLATFORMS, DOMAIN
@@ -23,32 +24,61 @@ PATTERNS = {
 }
 
 
+FILE_SUFFIXES={'aspx','asp','html','htm','php','jpg','jpeg','png','webp','pdf','exe','zip','json','docx','css','js'}
+def domain_candidate(value):
+    return bool(DOMAIN.fullmatch(value) and value.rsplit('.',1)[-1].lower() not in FILE_SUFFIXES)
+
+def publication_date(value):
+    """Accept absolute provider dates only; never use crawl time as publication time."""
+    if not isinstance(value,str): return ''
+    value=value.strip()
+    try:
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}(?:[T ].*)?',value):
+            d=date.fromisoformat(value[:10])
+        else:
+            for fmt in ('%b %d, %Y','%B %d, %Y','%d %b %Y','%d %B %Y'):
+                try:
+                    d=datetime.strptime(value,fmt).date()
+                    break
+                except ValueError: continue
+            else: return ''
+        return d.isoformat() if date(1990,1,1)<=d<=date.today() else ''
+    except ValueError: return ''
+
 def extract_local(r):
     for label, pattern in PATTERNS.items():
         if m := re.search(pattern, r.text, re.I): r.tactics[label] = m.group()
     for platform in sorted(PLATFORMS-{'X'}):
         if m := re.search(r'\b'+re.escape(platform)+r'\b', r.text, re.I): r.platforms[platform] = m.group()
-    for m in DOMAIN.finditer(r.text): r.domains[m.group().lower()] = m.group()
+    for m in DOMAIN.finditer(r.text):
+        if domain_candidate(m.group()): r.domains[m.group().lower()] = m.group()
     r.method = 'Keyword extraction'; return r
 
 
 def search(query, api_key, reddit=False, limit=8):
     if not api_key: raise ValueError('Firecrawl is not configured.')
-    q = query.strip()[:180] + ' scam fraud incident report' + (' site:reddit.com' if reddit else '')
+    q = query.strip()[:220] + (' site:reddit.com' if reddit else '')
+    site=re.search(r'\bsite:([a-z0-9.-]+)',q,re.I)
+    scope=site.group(1).lower() if site else ''
     headers = {'Authorization': 'Bearer ' + api_key} if api_key else {}
     # Search snippets only: avoids scraping private content, keeps payload and costs small.
     response = requests.post('https://api.firecrawl.dev/v2/search', headers=headers,
-        json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}]}, timeout=(10,75))
+        json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}] if scope else [{'type':'web'},{'type':'news'}]}, timeout=(10,75))
     response.raise_for_status(); payload = response.json()
     if not payload.get('success'): raise ValueError('Search provider returned an error.')
-    results = payload.get('data', {}).get('web', [])
+    data=payload.get('data',{})
+    results = data.get('news',[])+data.get('web',[])
     reports=[]; seen=set()
     for row in results:
         url = row.get('url',''); title = str(row.get('title') or 'Untitled report')[:180]
-        text = str(row.get('description') or '').strip()[:1800]
+        text = str(row.get('description') or row.get('snippet') or '').strip()[:1800]
         if not text or url in seen or urlparse(url).scheme not in ('https','http'): continue
-        if reddit and not (urlparse(url).hostname or '').endswith('.reddit.com') and urlparse(url).hostname != 'reddit.com': continue
-        seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url))
+        host=(urlparse(url).hostname or '').lower()
+        if scope and not (host==scope or host.endswith('.'+scope)): continue
+        if scope=='reddit.com' and '/comments/' not in urlparse(url).path: continue
+        published=publication_date(row.get('date') or row.get('publishedAt') or '')
+        seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin='Search provider' if published else ''))
+        if len(reports)>=limit: break
     return reports
 
 
@@ -72,7 +102,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
             for name,evidence in values.items():
                 if not isinstance(evidence,str) or not evidence or evidence not in r.text: continue
                 if allowed is not None and name not in allowed: continue
-                if field=='domains' and (not DOMAIN.fullmatch(name) or name.lower()!=evidence.lower()): continue
+                if field=='domains' and (not domain_candidate(name) or name.lower()!=evidence.lower()): continue
                 getattr(r,field)[name.lower() if field=='domains' else name]=evidence
         r.method=used_model+' · exact-quote checked'
     for r in reports:
@@ -80,7 +110,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
     return reports
 
 
-PUBLIC_HOSTS={'reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
+PUBLIC_HOSTS={'fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
 def source_link(url, blocked=()):
     if not report_destination(url,blocked): return False
@@ -91,6 +121,12 @@ def source_link(url, blocked=()):
         if not any(host==x or host.endswith('.'+x) for x in PUBLIC_HOSTS): return False
         if host=='reddit.com' or host.endswith('.reddit.com'):
             return '/comments/' in u.path
+        if host=='facebook.com' or host.endswith('.facebook.com'):
+            return any(x in u.path for x in ('/posts/','/videos/','/reel/','/permalink/'))
+        if host=='instagram.com' or host.endswith('.instagram.com'):
+            return u.path.startswith(('/p/','/reel/'))
+        if host in ('x.com','www.x.com','twitter.com','www.twitter.com'): return '/status/' in u.path
+        if host=='youtube.com' or host.endswith('.youtube.com'): return u.path.startswith(('/watch','/shorts/'))
         if host.endswith('discord.com'): return host=='support.discord.com' or u.path.startswith('/safety')
         return bool(u.path and u.path!='/')
     except ValueError: return False
@@ -110,6 +146,9 @@ def read_public_source(report, api_key, blocked=()):
     metadata=data.get('metadata') or {}
     final_url=metadata.get('sourceURL') or metadata.get('url') or report.source
     if not source_link(final_url,blocked): return report
+    published=publication_date(metadata.get('publishedTime') or metadata.get('article:published_time') or metadata.get('datePublished') or '')
+    if published:
+        report.published=published; report.date_origin='Article publication metadata'
     text=data.get('markdown') or ''
     if not isinstance(text,str) or not text.strip(): return report
     # Use literal passages, not model-written summaries; bounded source text keeps extraction fast.

@@ -17,9 +17,9 @@ python -m streamlit run app.py
 ## Use RedThread
 
 1. Choose Investigation. Describe an anonymized incident or supply a public website.
-2. Optional: sign in as administrator, upload up to three redacted screenshots, explicitly consent to transcription, and review the extracted text.
-3. Optional: enable public research with Firecrawl (the query contains only generic scam topics and the explicitly supplied public domain). Reddit search is optional.
-4. Optional: enable AI extraction or a read-only VirusTotal domain report when signed in as administrator.
+2. Sign in as administrator, upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
+3. The AI interprets screenshots, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
+4. A submitted domain automatically receives a read-only VirusTotal lookup when configured. The automatic answer follows symbolic reasoning.
 5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
 6. Example case provides a no-key synthetic dataset.
 
@@ -43,6 +43,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
 - ui/progress.py: native live research status and worker-to-UI activity timeline
+- ui/timeline.py: dated publication activity and links
 - ui/graph_panel.html: graph controls, evidence inspector and source navigation
 - ui/styles.css and ui/assets: presentation assets
 - investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment

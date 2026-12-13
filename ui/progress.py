@@ -12,6 +12,7 @@ STAGES = (
     ('analysis','Compare evidence across sources'),
     ('reputation','Check domain reputation'),
     ('graph','Construct knowledge graph'),
+    ('summary','Prepare the answer'),
 )
 # Fixed, recognized public publishers only. No requests to arbitrary indicator domains.
 PUBLISHERS = {
@@ -19,7 +20,7 @@ PUBLISHERS = {
     'reddit.com':'Reddit', 'cyberdaily.au':'Cyber Daily', 'discord.com':'Discord',
     'kaspersky.com':'Kaspersky', 'ftc.gov':'FTC', 'trustpilot.com':'Trustpilot',
     'bleepingcomputer.com':'BleepingComputer', 'thehackernews.com':'The Hacker News',
-    'ladbible.com':'LADbible', 'malwarebytes.com':'Malwarebytes',
+    'facebook.com':'Facebook','instagram.com':'Instagram','youtube.com':'YouTube','x.com':'X','tiktok.com':'TikTok','fbi.gov':'FBI','consumerfinance.gov':'CFPB','occ.gov':'OCC','ic3.gov':'IC3','ladbible.com':'LADbible', 'malwarebytes.com':'Malwarebytes',
     'microsoft.com':'Microsoft', 'scamwatch.gov.au':'Scamwatch',
 }
 CHECK='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="m6.5 10 2.3 2.3 4.7-5"/></svg>'

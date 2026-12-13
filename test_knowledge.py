@@ -46,6 +46,20 @@ def test():
     assert not report_destination('https://bad-site.com/report',{'www.bad-site.com'})
     assert not report_destination('https://localhost/report')
     assert not report_destination('javascript:alert(1)')
+    from sources import publication_date, domain_candidate
+    from investigation import full_investigation
+    from unittest.mock import patch
+    assert publication_date('2025-06-12T12:00:00Z')=='2025-06-12'
+    assert publication_date('3 days ago')==''
+    assert not domain_candidate('default.aspx')
+    assert any('site:facebook.com' in q for q,_ in research_queries(campaign,'',True))
+    assert any('site:instagram.com' in q for q,_ in research_queries(campaign,'',True))
+    assert not research_queries(Report('C01','Case','is this real?'),'',True)
+    events=[]
+    with patch('investigation.transcribe',return_value='MrBeast giveaway promoting a crypto casino on Discord') as vision, patch('investigation.extract_ai',side_effect=lambda rows,*a,**kw:[extract_local(x) for x in rows]), patch('investigation.interpretation',return_value='Review this offer.'):
+        rs,rep,qs,warnings,note=full_investigation('Is this real?','','','test','model','','','model',[('image/png',b'x')],lambda m,source=None,stage=None:events.append(m))
+        assert vision.called and 'MrBeast' in rs[0].text and note=='Review this offer.'
+        assert any('screenshot' in m.lower() for m in events)
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

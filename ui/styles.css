@@ -69,3 +69,11 @@ a{color:#f08b8b;text-underline-offset:3px}
 [data-testid="stMainBlockContainer"]{padding-top:1.6rem}
 [data-testid="stTextArea"] textarea{min-height:115px}
 [data-testid="stStatusWidget"]{border-radius:12px}
+
+/* Compact evidence composer and readable results. */
+[data-testid="stMainBlockContainer"]{max-width:1420px;padding-top:2rem}
+[data-testid="stTextArea"] textarea{font-size:1rem}
+[data-testid="stText"]{white-space:pre-wrap;overflow-wrap:anywhere}
+[data-testid="stText"] pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-family:inherit}
+[data-testid="stFileUploaderDropzone"]{padding:12px;border-radius:8px}
+[data-testid="stCaptionContainer"]{color:#b1bac7}
