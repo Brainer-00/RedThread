@@ -25,7 +25,7 @@ python -m streamlit run app.py
 
 Brand marks are loaded only for a fixed allowlist from Simple Icons CDN, with local SVG fallbacks. No arbitrary suspicious website logo URLs are fetched.
 
-No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Search excerpts and selected public article passages are unverified claims. Up to three allowlisted publisher pages are read through Firecrawl, with a search-excerpt fallback; suspected websites are never visited. Known public reporting and official help sources have clickable links. Other URLs are displayed as text; suspected destinations are not linked.
+No keys are committed or required for local text analysis. Do not upload private or identifying details. Screenshots and text sent to APINex and its model provider leave the application; review and redact them before use. User inputs are held in Streamlit session state, not a project database. Search excerpts and selected public article passages are unverified claims. Up to three allowlisted publisher pages are read through Firecrawl, with a search-excerpt fallback; suspected websites are never visited. Known public reporting and official help sources have clickable links in the graph and source tab. Other public HTTPS report URLs require an explicit warning acknowledgment; suspected destinations are not linked. The graph uses stable case-centered rings, compact report IDs and an optional full inferred-edge view.
 
 ## AI gateway
 
@@ -42,7 +42,8 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ai_client.py: APINex transport and bounded interpretation
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
-- ui/progress.py: live research activity timeline
+- ui/progress.py: native live research status and worker-to-UI activity timeline
+- ui/graph_panel.html: graph controls, evidence inspector and source navigation
 - ui/styles.css and ui/assets: presentation assets
 - investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment
 - sources.py: public search and evidence extraction

@@ -2,7 +2,7 @@
 from urllib.parse import urlsplit
 import streamlit as st
 
-from sources import source_link
+from sources import source_link, report_destination
 
 def show_source(r,blocked=(),compact=False):
     host=urlsplit(r.source).hostname or 'Source'
@@ -10,6 +10,11 @@ def show_source(r,blocked=(),compact=False):
     if not compact: st.text(r.text)
     if source_link(r.source,blocked):
         st.link_button('Read original source',r.source,use_container_width=False)
+    elif report_destination(r.source,blocked):
+        st.caption('Unverified public source. Do not enter credentials or download anything.')
+        if st.checkbox('I understand — allow this source to open',key='open_source_'+r.id):
+            st.link_button('Open unverified source',r.source)
+        st.code(r.source,language=None)
     else:
-        st.text(r.source)
-        st.caption('Unreviewed destination · verify independently before visiting.')
+        st.code(r.source,language=None)
+        st.caption('Suspected or unsupported destination; direct opening disabled.')

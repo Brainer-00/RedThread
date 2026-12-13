@@ -2,6 +2,8 @@
 from html import escape
 from urllib.parse import urlsplit
 import streamlit as st
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue, Empty
 
 STAGES = (
     ('evidence','Analyze submitted evidence'),
@@ -24,7 +26,7 @@ CHECK='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" c
 PENDING='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/></svg>'
 SKIPPED='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M6.5 10h7"/></svg>'
 ERROR='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M10 6v5m0 3h.01"/></svg>'
-SPINNER='<svg viewBox="0 0 20 20" class="rt-spin" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.4" opacity=".18"/><path d="M10 2.6a7.4 7.4 0 0 1 7.4 7.4"/></svg>'
+SPINNER='<svg viewBox="0 0 24 24" class="rt-think" fill="none" aria-hidden="true">'+''.join('<path d="M12 3v5" transform="rotate('+str(i*30)+' 12 12)" style="--i:'+str(i)+'"/>' for i in range(12))+'</svg>'
 
 def source_tile(report):
     host=(urlsplit(report.source).hostname or 'Public source').lower()
@@ -40,7 +42,9 @@ def source_tile(report):
 
 class InvestigationActivity:
     def __init__(self):
-        self.slot=st.empty()
+        self.status=st.status('Investigating evidence',expanded=True,state='running')
+        with self.status:
+            self.slot=st.empty()
         self.active=None
         self.visited=set()
         self.details={}
@@ -60,17 +64,20 @@ class InvestigationActivity:
         if source:
             self.sources[source.source]=source
         self.paint()
+        self.status.update(label=message, state='running', expanded=True)
 
     def finish(self):
         self.finished=True
         self.message='Investigation complete'
         self.details['graph']='Formal inference complete'
         self.paint()
+        self.status.update(label='Investigation complete',state='complete',expanded=False)
 
     def fail(self):
         self.failed=True
         self.message='Investigation interrupted'
         self.paint()
+        self.status.update(label='Investigation interrupted',state='error',expanded=True)
 
     def paint(self):
         active_index=next((i for i,(key,_) in enumerate(STAGES) if key==self.active),-1)
@@ -96,3 +103,19 @@ class InvestigationActivity:
                            ('Review the results below.' if self.finished else 'Preserving collected evidence if a service is unavailable.')+
                            '</small></div></div><div class="rt-activity-list">'+''.join(rows)+'</div></section>',
                            unsafe_allow_html=True)
+
+
+def run_investigation(fn, args, activity):
+    """Worker owns HTTP requests; Streamlit's script thread owns UI and session state."""
+    events=Queue()
+    def notify(message,source=None,stage=None):
+        events.put((message,source,stage))
+    # The worker is joined before returning: no orphaned requests or Streamlit calls off-thread.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future=pool.submit(fn,*args,notify)
+        while not future.done() or not events.empty():
+            try:
+                activity.update(*events.get(timeout=.2))
+            except Empty:
+                continue
+        return future.result()

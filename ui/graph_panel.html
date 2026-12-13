@@ -1,0 +1,103 @@
+<style>
+html,body{margin:0;background:#111419;color:#e1e5eb;font:13px Arial,sans-serif}
+*{box-sizing:border-box}
+#rt-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,29%);border:1px solid #303641;border-radius:12px;overflow:hidden;min-height:695px}
+#rt-main{min-width:0;display:flex;flex-direction:column}
+#mynetwork{width:100%!important;height:620px!important;border:0!important;background-color:#111419!important;background-image:radial-gradient(#2a3039 .65px,transparent .65px);background-size:24px 24px}
+#rt-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#171c23;border-bottom:1px solid #303641;padding:11px 12px}
+#rt-tools input{flex:1;min-width:110px;height:34px;background:#101419;color:#e5e7eb;border:1px solid #3b4451;border-radius:7px;padding:0 10px}
+#rt-tools button,#rt-tools label,#rt-inspector button,#rt-inspector a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border:1px solid #3b4451;border-radius:7px;background:#202630;color:#e5e7eb;cursor:pointer;padding:0 10px;font-size:12px;text-decoration:none;transition:background .16s,border-color .16s}
+#rt-tools button:hover,#rt-inspector button:hover,#rt-inspector a:hover{background:#303844;border-color:#8491a1}
+#rt-tools button:focus-visible,#rt-tools input:focus-visible,#rt-inspector a:focus-visible,#rt-inspector button:focus-visible{outline:2px solid #ed7777;outline-offset:2px}
+#rt-tools svg,#rt-inspector button svg,#rt-inspector a svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#rt-tools label{cursor:pointer;white-space:nowrap} #rt-tools input[type=checkbox]{min-width:auto;flex:none;height:auto;accent-color:#ed7777}
+#rt-inspector{background:#171c23;border-left:1px solid #303641;padding:17px 15px;overflow:auto;max-height:695px;overflow-wrap:anywhere}
+#rt-inspector h3{font-size:14px;font-weight:600;margin:0 0 16px;color:#e9edf3}
+#rt-node-head{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+#rt-node-icon{width:38px;height:38px;object-fit:contain;padding:5px;border:1px solid #39424e;border-radius:50%;background:#202731;flex:none}
+#rt-type{font-size:11px;color:#aeb8c6;margin-bottom:4px}
+#rt-title{font-size:15px;font-weight:600;line-height:1.35;margin:0}
+#rt-source{font-size:11px;color:#aeb8c6;line-height:1.45;margin-bottom:12px}
+#rt-desc,.rt-link-excerpt{font-size:12px;line-height:1.58;color:#d1d7e0;white-space:pre-wrap}
+#rt-desc{max-height:240px;overflow:auto}
+#rt-facts{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#rt-facts span{border:1px solid #3b4552;border-radius:5px;padding:4px 6px;color:#ccd4df;font-size:10px}
+#rt-links{border-top:1px solid #303641;padding-top:12px;margin-top:14px;display:grid;gap:10px}
+.rt-link{padding-bottom:10px;border-bottom:1px solid #303641}
+.rt-link:last-child{border:0}
+.rt-link-title{font-size:12px;color:#e1e5eb;font-weight:600;line-height:1.4}
+.rt-link-meta,.rt-link-url{font-size:10px;color:#aeb8c6;line-height:1.4;margin:5px 0}
+.rt-link-actions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.rt-link-excerpt{max-height:165px;overflow:auto;padding:8px;background:#111419;border-radius:6px;margin-top:8px}
+#rt-inspector details summary{font-size:11px;cursor:pointer;color:#b7c5d6}
+#rt-inspector .rt-open{background:#863a42;border-color:#a84d54;color:#fff}
+#rt-legend{display:flex;gap:13px;align-items:center;flex-wrap:wrap;font-size:10px;color:#aeb8c6;padding:10px 14px;background:#171c23;border-top:1px solid #303641}
+.rt-dot{width:7px;height:7px;display:inline-block;border-radius:100%;margin-right:5px}
+@media(max-width:740px){#rt-shell{grid-template-columns:1fr}#mynetwork{height:470px!important}#rt-inspector{border-left:0;border-top:1px solid #303641;max-height:370px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="rt-shell">
+  <div id="rt-main">
+    <div id="rt-tools">
+      <input id="rt-search" aria-label="Find graph node" placeholder="Find a node…">
+      <button id="rt-focus" title="Focus submitted case" aria-label="Focus submitted case"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Case</button>
+      <button id="rt-minus" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="rt-plus" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="rt-fit" aria-label="Fit graph" title="Fit graph"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/></svg></button>
+      <label title="Show additional report-to-report inferred links"><input id="rt-all" type="checkbox"> All links</label>
+    </div>
+    <div id="rt-canvas-slot"></div>
+    <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case / association</span><span><i class="rt-dot" style="background:#c5cbd4"></i>Report</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span>Dashed: inferred</span></div>
+  </div>
+  <aside id="rt-inspector">
+    <h3>Evidence inspector</h3>
+    <div id="rt-node-head"><img id="rt-node-icon" alt=""><div><div id="rt-type"></div><div id="rt-title">Select a node</div></div></div>
+    <div id="rt-source"></div><div id="rt-desc">Select a report or entity to inspect its evidence.</div><div id="rt-facts"></div><div id="rt-links"></div>
+  </aside>
+</div>
+<script>
+(function(){
+  const meta=__RT_META__, caseId=__RT_CASE__;
+  const by=id=>document.getElementById(id);
+  const canvas=by('mynetwork');
+  if(!canvas || typeof network==='undefined')return;
+  by('rt-canvas-slot').appendChild(canvas);
+  const animation=window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:320,easingFunction:'easeInOutQuad'};
+  function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;}
+  function inspect(id){
+    const item=meta[id];if(!item)return;
+    by('rt-title').textContent=item.title;by('rt-type').textContent=item.type;
+    by('rt-source').textContent=[item.source,item.method].filter(Boolean).join(' / ');
+    by('rt-desc').textContent=item.description;
+    const icon=by('rt-node-icon');icon.onerror=()=>{icon.onerror=null;icon.src=item.fallback;};icon.src=item.image;
+    const facts=by('rt-facts');facts.replaceChildren();item.facts.forEach(f=>facts.appendChild(el('span','',f)));
+    const links=by('rt-links');links.replaceChildren();
+    for(const source of item.links){
+      const row=el('div','rt-link');row.append(el('div','rt-link-title',source.title),el('div','rt-link-meta',[source.host,source.kind].filter(Boolean).join(' / ')));
+      if(source.url){
+        const actions=el('div','rt-link-actions');
+        if(source.openable||source.direct){
+          const a=el('a','rt-open',source.direct?'Open original source':'Open unverified source');
+          a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
+          if(!source.direct)a.addEventListener('click',e=>{if(!window.confirm('This source has not been verified. Open it in a new tab? Do not enter credentials or download anything.'))e.preventDefault();});
+          actions.appendChild(a);
+        }
+        const copy=el('button','','Copy URL');
+        copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(source.url);copy.textContent='Copied';}catch{const field=document.createElement('textarea');field.value=source.url;row.appendChild(field);field.select();copy.textContent='Select and copy';}});
+        actions.appendChild(copy);row.appendChild(actions);
+        if(!source.openable&&!source.direct)row.appendChild(el('div','rt-link-meta','Suspected or unsupported destination; direct opening disabled.'));
+        row.appendChild(el('div','rt-link-url',source.url));
+      }
+      const details=el('details');details.append(el('summary','','Read retrieved excerpt'),el('div','rt-link-excerpt',source.excerpt));row.appendChild(details);links.appendChild(row);
+    }
+  }
+  function select(id,focus){if(!meta[id])return;network.selectNodes([id]);inspect(id);if(focus)network.focus(id,{scale:Math.max(network.getScale(),.85),animation});}
+  function zoom(factor){network.moveTo({scale:Math.min(3,Math.max(.15,network.getScale()*factor)),animation});}
+  by('rt-focus').onclick=()=>select(caseId,true);by('rt-plus').onclick=()=>zoom(1.2);by('rt-minus').onclick=()=>zoom(1/1.2);by('rt-fit').onclick=()=>network.fit({animation});
+  by('rt-search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();if(!q)return;const id=Object.keys(meta).find(k=>[meta[k].title,meta[k].short,meta[k].source].some(t=>t.toLowerCase().includes(q)));if(id)select(id,true);});
+  by('rt-all').onchange=e=>{edges.update(edges.get().filter(x=>x.secondary).map(x=>({id:x.id,hidden:!e.target.checked})));};
+  network.on('click',e=>{if(e.nodes.length)inspect(e.nodes[0]);});
+  network.on('doubleClick',e=>{if(e.nodes.length)select(e.nodes[0],true);});
+  network.redraw();network.fit({animation:false});if(meta[caseId])inspect(caseId);
+})();
+</script>

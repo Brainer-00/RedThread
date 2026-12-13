@@ -124,3 +124,17 @@ def read_public_source(report, api_key, blocked=()):
     report.text=excerpt
     report.source_kind='Article excerpt'
     return report
+
+
+def report_destination(url, blocked=()):
+    """User-initiated navigation only: public report links, not case indicators."""
+    try:
+        u=urlsplit(url)
+        host=(u.hostname or '').lower().rstrip('.')
+        host=host.removeprefix('www.')
+        blocked={str(x).lower().rstrip('.').removeprefix('www.') for x in blocked}
+        if u.scheme!='https' or u.username or u.password or u.port not in (None,443): return False
+        if not DOMAIN.fullmatch(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')): return False
+        if any(host==x or host.endswith('.'+x) or x.endswith('.'+host) for x in blocked): return False
+        return bool(u.path and u.path!='/')
+    except (ValueError,TypeError): return False

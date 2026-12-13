@@ -8,7 +8,7 @@ from investigation import investigate, transcribe, assessment
 from ui.graph import draw, label, COLORS
 from ai_client import DEFAULT_MODEL, check_connection, interpretation
 from ui.evidence import show_source
-from ui.progress import InvestigationActivity
+from ui.progress import InvestigationActivity, run_investigation
 from sources import source_link
 from ui.admin import render as admin_login, authorized
 
@@ -19,7 +19,7 @@ def header():
     st.markdown('<style>'+ (HERE/'styles.css').read_text()+'</style>',unsafe_allow_html=True)
     st.sidebar.image(str(LOGO),width=170)
     st.sidebar.caption('Investigation workspace')
-    st.markdown('<div class="rt-header"><div><h1>RedThread</h1><p>Scam investigation &amp; evidence correlation</p></div><span>CASE WORKSPACE</span></div>',unsafe_allow_html=True)
+    st.markdown('<div class="rt-header"><div><h1>Investigation</h1><p>Assess suspicious messages, websites and reported incidents.</p></div></div>',unsafe_allow_html=True)
 
 def provider_settings():
     fire,gem,model,vt,second,second_model=admin_login()
@@ -49,8 +49,8 @@ def provider_settings():
     return fire,gem,model,vt,second,second_model
 
 def intake(fire,gem,model,vt,second,second_model):
-    st.subheader('Submit evidence')
-    st.caption('Describe what happened, paste an anonymized conversation, or attach screenshots. Redact names, contact details, account numbers, faces and verification codes before uploading.')
+    st.markdown('### Submit evidence')
+    st.caption('Describe the incident or attach a redacted screenshot. Remove names, contact details, faces, account numbers and verification codes.')
     if not authorized(): st.caption('Live research, AI and reputation checks require administrator access.')
     with st.expander('Attach screenshots',expanded=False):
         images=st.file_uploader('PNG, JPG or WebP · up to 3 images, 3 MB each',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,disabled=not bool(gem))
@@ -67,21 +67,22 @@ def intake(fire,gem,model,vt,second,second_model):
         if not gem: st.caption('Screenshot transcription is available in administrator mode with APINex configured.')
     story=st.text_area('Incident description / reviewed screenshot text',height=145,key='case_story',placeholder='Example: I received a job offer on WhatsApp and was asked to pay a registration fee before starting.')
     domain=st.text_input('Public website to check (optional)',placeholder='example.com',help='Enter a public business website, not a person’s name, handle or private link.')
-    c1,c2=st.columns(2)
-    with c1:
-        research=st.toggle('Research public reports',value=bool(fire),disabled=not bool(fire),key='research_admin' if authorized() else 'research_public',help='Only a generic scam topic and the explicitly supplied public domain are sent to Firecrawl.')
-        reddit=st.toggle('Include Reddit discussions',value=bool(fire),disabled=not (research and fire),key='reddit_admin' if authorized() else 'reddit_public')
-    with c2:
-        ai=st.toggle('Use AI for evidence extraction',value=False,disabled=not bool(gem),key='ai_admin' if authorized() else 'ai_public',help='The redacted evidence text and public excerpts will be sent to APINex and its model provider if enabled.')
-        reputation=st.toggle('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),key='rep_admin' if authorized() else 'rep_public',help='Sends only the supplied public domain to VirusTotal.')
+    with st.expander('Research options',expanded=True):
+        c1,c2=st.columns(2)
+        with c1:
+            research=st.toggle('Research public reports',value=bool(fire),disabled=not bool(fire),key='research_admin' if authorized() else 'research_public',help='Only a generic scam topic and the explicitly supplied public domain are sent to Firecrawl.')
+            reddit=st.toggle('Include Reddit discussions',value=bool(fire),disabled=not (research and fire),key='reddit_admin' if authorized() else 'reddit_public')
+        with c2:
+            ai=st.toggle('Use AI for evidence extraction',value=False,disabled=not bool(gem),key='ai_admin' if authorized() else 'ai_public',help='The redacted evidence text and public excerpts will be sent to APINex and its model provider if enabled.')
+            reputation=st.toggle('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),key='rep_admin' if authorized() else 'rep_public',help='Sends only the supplied public domain to VirusTotal.')
     activity=None
     if st.button('Investigate',type='primary',use_container_width=True):
         activity=InvestigationActivity()
         try:
             live=authorized()
-            result=investigate(story,domain,fire if live else '',gem if live and ai else '',model,
+            result=run_investigation(investigate,(story,domain,fire if live else '',gem if live and ai else '',model,
                                bool(live and fire and research),bool(live and fire and reddit),
-                               vt if live and reputation else '',second if live and ai else '',second_model,activity.update)
+                               vt if live and reputation else '',second if live and ai else '',second_model),activity)
             st.session_state.result=result
             st.session_state.pop('ai_notes',None)
             st.session_state.case_revision=st.session_state.get('case_revision',0)+1
@@ -132,30 +133,32 @@ def render():
         reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' else [],key=key+'domains',help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
         pairs=list(combinations([r.id for r in active],2))
         independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
-        filters=st.multiselect('Visible node types',list(COLORS),default=list(COLORS),key=key+'filters')
+        filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform'],key=key+'filters')
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
-    graph,derived=infer(base); finding=assessment(graph,case_id)
+    try:
+        graph,derived=infer(base); finding=assessment(graph,case_id)
+    except Exception:
+        if activity: activity.fail()
+        st.error('The evidence was collected, but logical inference could not finish. Adjust the selected evidence and retry.')
+        return
     if activity: activity.finish()
     associations=list(graph.subject_objects(N.possibleAssociation))
     st.divider()
     st.subheader('Case analysis')
-    graphcol,details=st.columns([2.25,1],gap='medium')
-    with graphcol:
-        draw(graph,active,case_id,filters,inferred)
-        st.caption('Outlined nodes = entities. Solid lines = asserted facts. Dashed lines = inferred relationships. Select nodes to inspect evidence.')
-    with details:
-        st.markdown('##### Assessment')
-        st.markdown('**'+finding['status']+'**')
-        st.write(finding['action'])
+    st.markdown('**'+finding['status']+'**')
+    st.write(finding['action'])
+    c1,c2,c3,c4=st.columns(4)
+    c1.metric('Reports',len(active)); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Domain mentions',finding['domain_matches'])
+    draw(graph,active,case_id,filters,inferred)
+    st.caption('Select any report to inspect its source. Use All links to reveal additional inferred relationships. Drag nodes or double-click to focus.')
+    with st.container():
+        st.markdown('#### Assessment details')
         for p in finding['patterns']: st.text(p)
         st.caption('Rule-based precaution, not a probability or a finding of fraud. An unresolved case is not necessarily safe.')
         with st.expander('Recommended next steps',expanded=True):
             for i,step in enumerate(finding['next_steps'],1): st.write(str(i)+'. '+step)
         st.divider()
-        c1,c2=st.columns(2)
-        c1.metric('Reports',len(active)); c2.metric('Derived facts',len(derived))
-        c1.metric('Public pattern matches',finding['public_matches']); c2.metric('Domain mentions',finding['domain_matches'])
         st.caption(f'{len(associations)} reviewed association lead(s) · {len(base)} asserted RDF triples')
         if rep:
             st.markdown('##### Domain reputation')

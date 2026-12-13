@@ -40,6 +40,12 @@ def test():
     assert not source_link('https://www.bitdefender.com/en-us/blog/example',{'bitdefender.com'})
     assert not source_link('https://bitdefender.com.evil.example/report')
     assert not source_link('https://reddit.com/r/example')
+    from sources import report_destination
+    assert report_destination('https://news.example.com/report')
+    assert not report_destination('https://www.bad-site.com/report',{'bad-site.com'})
+    assert not report_destination('https://bad-site.com/report',{'www.bad-site.com'})
+    assert not report_destination('https://localhost/report')
+    assert not report_destination('javascript:alert(1)')
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()
