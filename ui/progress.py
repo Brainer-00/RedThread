@@ -72,6 +72,7 @@ class InvestigationActivity:
         self.finished=True
         self.message='Investigation complete'
         self.details['graph']='Formal inference complete'
+        if 'summary' in self.visited: self.details['summary']='Answer stage finished'
         self.paint()
         self.status.update(label='Investigation complete',state='complete',expanded=False)
 

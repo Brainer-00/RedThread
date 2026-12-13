@@ -4,3 +4,6 @@ primaryColor = "#E05252"
 backgroundColor = "#101216"
 secondaryBackgroundColor = "#191C22"
 textColor = "#E5E7EB"
+
+[server]
+maxUploadSize = 3

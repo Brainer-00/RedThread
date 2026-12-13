@@ -205,22 +205,30 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             host_counts[host]=host_counts.get(host,0)+1
             row._rank=host_counts[host]
         records=sorted(records,key=lambda r:r._rank)[:14]
-        # Three public pages maximum, from distinct hosts; search excerpts are retained if reading fails.
+        # Bounded metadata recovery: public publication pages and individual indexed posts.
+        # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
         if domain: blocked.add(domain)
-        read_hosts=set()
-        for row in records:
+        eligible=[r for r in records if source_link(r.source,blocked)]
+        articles=[]; social=[]; read_hosts=set()
+        for row in eligible:
+            host=(urlsplit(row.source).hostname or '').removeprefix('www.')
+            is_social=any(host==site or host.endswith('.'+site) for site in SOCIAL_SITES.values())
+            if is_social:
+                if not row.published and len(social)<3: social.append(row)
+            elif host not in read_hosts and len(articles)<3:
+                articles.append(row); read_hosts.add(host)
+        def read_one(row):
             host=urlsplit(row.source).hostname or ''
-            if len(read_hosts)>=3: break
-            if host in read_hosts or not source_link(row.source,blocked): continue
-            if any(host==site or host.endswith('.'+site) for site in SOCIAL_SITES.values()): continue
-            read_hosts.add(host)
-            emit('Reading source · '+host,stage='articles')
+            emit('Reading public source · '+host,stage='articles')
             try:
                 read_public_source(row,fire_key,blocked)
-                if row.source_kind.startswith('Article passage'): emit('Read public article · '+host)
+                if row.published: emit('Recovered publication date · '+host)
+                elif row.source_kind.startswith('Article passage'): emit('Read public source · '+host)
             except (requests.RequestException,ValueError,KeyError,TypeError):
-                emit('Article unavailable · retaining search excerpt · '+host)
+                emit('Source unavailable · retaining search excerpt · '+host)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(read_one,articles+social))
         if records and gem_key:
             emit('Comparing public excerpts with the submitted case',stage='analysis')
             # Small batches avoid the previous single long request. Prefer GLM for text.
