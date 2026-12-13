@@ -3,3 +3,4 @@ rdflib>=7.1,<8
 pyvis==0.3.2
 requests>=2.32,<3
 Pillow>=10,<13
+altair>=5.4,<7

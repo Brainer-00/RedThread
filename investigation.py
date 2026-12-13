@@ -33,7 +33,7 @@ def public_domain(value):
         host=(u.hostname or '').lower().rstrip('.')
         if u.scheme not in ('http','https') or u.username or u.password or u.port is not None:
             raise ValueError()
-        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')) or host in GENERIC_DOMAINS:
+        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')) or host.removeprefix('www.') in GENERIC_DOMAINS:
             raise ValueError()
     except ValueError:
         raise ValueError('Enter a specific public website domain, not a social platform or private address.') from None
@@ -52,7 +52,9 @@ def domain_reputation(domain,key):
     if not domain or not key: return None
     res=requests.get('https://www.virustotal.com/api/v3/domains/'+quote(domain,safe=''),headers={'x-apikey':key},timeout=(10,40))
     res.raise_for_status()
-    attrs=res.json()['data']['attributes']; stats=attrs.get('last_analysis_stats',{})
+    attrs=res.json()['data']['attributes']; stats=attrs.get('last_analysis_stats')
+    if not isinstance(stats,dict) or not any(k in stats for k in ('malicious','suspicious','harmless','undetected')):
+        raise ValueError('No completed reputation analysis is available.')
     return {'domain':domain,'malicious':int(stats.get('malicious',0)),
             'suspicious':int(stats.get('suspicious',0)), 'harmless':int(stats.get('harmless',0)),
             'undetected':int(stats.get('undetected',0)), 'reputation':attrs.get('reputation'),
@@ -152,7 +154,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         possible=[]
         for name in case.domains:
             try:
-                if name not in GENERIC_DOMAINS: possible.append(public_domain(name))
+                if name.removeprefix('www.') not in GENERIC_DOMAINS: possible.append(public_domain(name))
             except ValueError: pass
         if len(set(possible))==1:
             domain=possible[0]
@@ -247,6 +249,8 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     warnings.append('Some public excerpts could not be analyzed by either AI route; keyword extraction used for those excerpts.')
                     records[i:i+3]=[extract_local(r) for r in batch]
         else: records=[extract_local(r) for r in records]
+    if domain and not vt_key:
+        warnings.append('Domain reputation unavailable: VirusTotal is not configured.')
     if domain and vt_key:
         emit('Checking domain reputation with VirusTotal',stage='reputation')
         try: reputation=domain_reputation(domain,vt_key)
@@ -277,7 +281,7 @@ def assessment(graph, case_id):
 
 
 def full_investigation(story,domain,fire,gem,model,vt,second,second_model,images,progress):
-    reports,rep,queries,warnings=investigate(story,domain,fire,gem,model,bool(fire),True,vt,second,second_model,progress,images)
+    reports,rep,queries,warnings=investigate(story,domain,fire,gem,model,True,True,vt,second,second_model,progress,images)
     case=reports[0]
     matched=[r for r in reports[1:] if relevance(case,r)!='Background / unmatched']
     graph,_=infer(build([case]+matched,case_id=case.id,reputation=rep))

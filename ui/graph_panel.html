@@ -66,6 +66,9 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
   function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;}
   function inspect(id){
     const item=meta[id];if(!item)return;
+    // Reveal the selected node's direct evidence edges without exposing every secondary link.
+    const all=by('rt-all').checked;
+    edges.update(edges.get().filter(x=>x.secondary).map(x=>({id:x.id,hidden:!all&&x.from!==id&&x.to!==id})));
     by('rt-title').textContent=item.title;by('rt-type').textContent=item.type;
     by('rt-source').textContent=[item.source,item.method].filter(Boolean).join(' / ');
     by('rt-desc').textContent=item.description;

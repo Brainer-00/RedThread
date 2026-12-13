@@ -5,6 +5,7 @@ from itertools import combinations
 from urllib.parse import urlsplit
 import streamlit as st
 import time
+from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain
 from investigation import full_investigation, assessment, relevance, GENERIC_DOMAINS
 from ui.graph import draw, label, COLORS
@@ -172,7 +173,7 @@ def render():
                 for sid in note['sources']:
                     if sid in refs:
                         r=refs[sid]
-                        blocked=set(case.domains)-GENERIC_DOMAINS
+                        blocked={d for d in case.domains if d.removeprefix('www.') not in GENERIC_DOMAINS}
                         if rep: blocked.add(rep['domain'])
                         if source_link(r.source,blocked): st.link_button(sid+' · '+r.title[:95],r.source)
                         else: st.text(sid+' · '+r.title)
@@ -182,7 +183,7 @@ def render():
         else:
             st.write(finding['action'])
             for p in finding['patterns']: st.text(p)
-        if mode=='Investigation' and not queries:
+        if mode=='Investigation' and (not queries or len(reports)==1):
             st.caption('No public research results were obtained. This assessment is limited to submitted evidence.')
 
     c1,c2,c3,c4=st.columns(4)
@@ -206,6 +207,12 @@ def render():
             st.text(rep['domain'])
             st.write(f"{rep['malicious']} malicious / {rep['suspicious']} suspicious detections")
             st.caption(f"{rep['harmless']} harmless / {rep['undetected']} undetected. Vendor signals are not a scam probability.")
+            if not rep['malicious'] and not rep['suspicious']:
+                st.info('No engines flagged this domain in the available report. This does not establish that the offer or website is legitimate.')
+            stamp=rep.get('last_analysis_date')
+            if isinstance(stamp,(int,float)):
+                try: st.caption('Last vendor analysis: '+datetime.fromtimestamp(stamp,timezone.utc).strftime('%d %b %Y, %H:%M UTC'))
+                except (ValueError,OSError,OverflowError): pass
             if rep['reputation'] is not None: st.caption('VirusTotal community reputation: '+str(rep['reputation']))
         else: st.caption('No domain reputation result. If several website spellings were detected, enter the exact destination above and investigate again.')
     evidence,findings,rules,triples=st.tabs(['Sources','Why these connections?','Reasoning rules','Knowledge base'])

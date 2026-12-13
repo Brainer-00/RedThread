@@ -132,8 +132,8 @@ def search(query, api_key, reddit=False, limit=8):
         if not text or url in seen or urlparse(url).scheme not in ('https','http'): continue
         host=(urlparse(url).hostname or '').lower()
         if scope and not (host==scope or host.endswith('.'+scope)): continue
-        if scope and scope in {'reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com'}:
-            if not is_social_post(url,scope): continue
+        social=next((site for site in ('reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com') if host==site or host.endswith('.'+site)),None)
+        if social and not is_social_post(url,social): continue
         published,date_origin=search_publication_date(row.get('date') or row.get('publishedAt') or row.get('publishedTime') or row.get('datePublished') or '')
         seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin=date_origin))
         if len(reports)>=limit: break
