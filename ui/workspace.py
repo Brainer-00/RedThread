@@ -3,6 +3,7 @@ from pathlib import Path
 from itertools import combinations
 from urllib.parse import urlsplit
 import streamlit as st
+import time
 from knowledge import N, RULES, build, infer, demo, explain
 from investigation import full_investigation, assessment, relevance
 from ui.graph import draw, label, COLORS
@@ -11,7 +12,7 @@ from ui.evidence import show_source
 from ui.timeline import render_timeline
 from ui.progress import InvestigationActivity, run_investigation
 from sources import source_link
-from ui.admin import render as admin_login, authorized
+from ui.admin import render as admin_login, authorized, investigation_slots
 
 HERE=Path(__file__).resolve().parent
 LOGO=HERE/'assets'/'redthread.svg'
@@ -46,12 +47,12 @@ def provider_settings():
                         check_connection(second,second_model)
                         st.success('Secondary model responded.')
                     except Exception: st.error('Secondary connection failed.')
-    else:
-        st.sidebar.caption('Local analysis and example cases are available without signing in.')
     return fire,gem,model,vt,second,second_model
 
 def intake(fire,gem,model,vt,second,second_model):
-    if not authorized(): st.caption('Public mode · local text analysis only. Sign in to use image analysis and live research.')
+    if not gem and second:
+        gem,model,second,second_model=second,second_model,'',model
+    if not gem: st.caption('AI is temporarily unavailable. Text analysis is still available.')
     with st.container(border=True):
         story=st.text_area('What happened?',height=115,key='case_story',placeholder='Is this message real? I received this offer from a friend…')
         images=st.file_uploader('Attach screenshots (optional)',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,disabled=not bool(gem),help='Up to three PNG, JPG or WebP files, 3 MB each.')
@@ -62,25 +63,35 @@ def intake(fire,gem,model,vt,second,second_model):
         clicked=st.button('Investigate',type='primary',use_container_width=True,disabled=not enabled)
     activity=None
     if clicked:
+        if not authorized() and time.monotonic()-st.session_state.get('_last_investigation',-1e9)<20:
+            st.info('Please wait a moment before starting another investigation.')
+            return st.session_state.get('result'),None
+        slots=investigation_slots()
+        if not slots.acquire(blocking=False):
+            st.info('RedThread is processing other investigations. Try again shortly.')
+            return st.session_state.get('result'),None
+        st.session_state['_last_investigation']=time.monotonic()
         st.session_state.pop('result',None)
-        activity=InvestigationActivity()
+        activity=None
         try:
-            live=authorized()
-            if images and not (live and gem): raise ValueError('Sign in to analyze screenshots.')
+            activity=InvestigationActivity()
+            if images and not gem: raise ValueError('Screenshot analysis is temporarily unavailable.')
             if len(images)>3 or any(im.size>3*1024*1024 for im in images): raise ValueError('Upload up to three images, each no larger than 3 MB.')
             payload=[(im.type,im.getvalue()) for im in images]
-            result=run_investigation(full_investigation,(story,domain,fire if live else '',gem if live else '',model,
-                            vt if live else '',second if live else '',second_model,payload),activity)
+            result=run_investigation(full_investigation,(story,domain,fire,gem,model,
+                            vt,second,second_model,payload),activity)
             st.session_state.result=result
             st.session_state.case_revision=st.session_state.get('case_revision',0)+1
         except ValueError as exc:
-            activity.fail()
+            if activity: activity.fail()
             st.error(str(exc))
             activity=None
         except Exception:
-            activity.fail()
-            st.error('Investigation could not finish. Check the service status and try again.')
+            if activity: activity.fail()
+            st.error('Investigation could not finish. Please try again.')
             activity=None
+        finally:
+            slots.release()
     return st.session_state.get('result'),activity
 
 
@@ -99,7 +110,7 @@ def render():
         if result is None:
             st.divider()
             st.subheader('Investigation results')
-            st.caption('Submit evidence to build a case graph. No API keys are required for local text analysis. The example case includes a ready-to-explore graph.')
+            st.caption('Submit evidence to build a case graph. Upload a screenshot or describe the incident to start. The example case includes a ready-to-explore graph.')
             return
         reports,rep,queries,warnings,note=result if len(result)==5 else (*result,'')
         case_id='C01'; key='case'+str(st.session_state.get('case_revision',0))
@@ -144,7 +155,7 @@ def render():
     st.write(finding['action'])
     c1,c2,c3,c4=st.columns(4)
     c1.metric('Relevant reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
-    overview,activity_tab=st.tabs(['Relationship graph','Report timeline'])
+    overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
     with overview:
         draw(graph,active,case_id,filters,inferred)
         st.caption('Select a report for its original link. Dotted lines show retrieval, dashed lines show inference. All links reveals extra relationships.')

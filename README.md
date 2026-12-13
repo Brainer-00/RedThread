@@ -17,7 +17,7 @@ python -m streamlit run app.py
 ## Use RedThread
 
 1. Choose Investigation. Describe an anonymized incident or supply a public website.
-2. Sign in as administrator, upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
+2. Upload up to three redacted screenshots and/or describe the incident, then click Investigate. The button automatically uses configured AI and Firecrawl services. It displays a privacy notice before submission.
 3. The AI interprets screenshots, extracts facts and chooses public research topics; Firecrawl searches news, web and publicly indexed social posts, with bounded article retrieval. No private social media access.
 4. A submitted or uniquely identified public domain automatically receives a read-only VirusTotal lookup when configured. The automatic answer follows symbolic reasoning.
 5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
@@ -32,7 +32,7 @@ No keys are committed or required for local text analysis. Do not upload private
 Gemini 4 Hydrogen handles submitted evidence; GLM-5.3 Flash is the preferred public-excerpt and explanation model. Both support vision according to the APINex catalog. A failed request can retry once on the other configured route. Source analysis is batched into groups of three. Model IDs and both keys are set in server secrets. The primary and secondary keys may share provider quotas if issued under the same account. Firecrawl performs search and bounded article retrieval; models only interpret evidence. The app reports actual progress events, source titles and publisher icons as sources arrive. Unrequested stages are marked as skipped, and the graph stage completes only after inference. Request read-inactivity timeouts are 120 seconds for APINex, 75 seconds for Firecrawl search, 65 seconds for public article retrieval (50-second provider-side scrape budget), and 40 seconds for VirusTotal. A timeout can still occur upstream; existing fallback and evidence preservation remain in place. These are per-request limits, not a total investigation deadline.
 
 
-APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Use Test AI connection before submitting evidence. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
+APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Administrators can use Test AI connection to verify configuration. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions en
 - ui/workspace.py: input, state and rendering
 - ui/graph.py: interactive Pyvis graph and evidence inspector
 - ui/progress.py: native live research status and worker-to-UI activity timeline
-- ui/timeline.py: dated publication activity and links (relative provider dates marked approximate)
+- ui/timeline.py: interactive publication activity line chart and links (relative provider dates marked approximate)
 - ui/graph_panel.html: graph controls, evidence inspector and source navigation
 - ui/styles.css and ui/assets: presentation assets
 - investigation.py: intake, privacy boundaries, targeted queries, optional screenshot transcription, optional domain reputation and assessment
@@ -57,7 +57,7 @@ A reported tactic or matching mention does not prove fraud. VirusTotal vendor de
 
 ## Deployment
 
-Streamlit Community Cloud, main branch, app.py, Python 3.12. Only administrators can use external providers. Public sessions run local analysis and the example case. Configure server-side secrets in Streamlit Community Cloud > app settings > Secrets (or .streamlit/secrets.toml locally). Never commit that file.
+Streamlit Community Cloud, main branch, app.py, Python 3.12. All visitors can use the configured external providers, image analysis, research and reasoning without signing in. Only administrators can view, test and change API settings. Provider keys remain server-side; temporary administrator overrides apply to all users until process restart. Persist changes by updating Cloud Secrets. Public investigations have a short per-session cooldown and a shared three-investigation concurrency limit; these are basic resource controls, not a hard quota or abuse-prevention guarantee. Set provider budget limits as appropriate. Configure server-side secrets in Streamlit Community Cloud > app settings > Secrets (or .streamlit/secrets.toml locally). Never commit that file.
 
 ~~~toml
 ADMIN_PASSWORD = "replace-with-a-long-unique-random-password-at-least-16-characters"
@@ -69,6 +69,6 @@ APINEX_API_KEY_2 = "replace-with-second-key"
 APINEX_MODEL_2 = "free/glm-5.3-flash"
 ~~~
 
-Admin sessions expire after one hour. Sign out clears the current session. Login attempts are throttled within the running application process. This lightweight single-admin gate is suitable for the university deployment, not a substitute for production identity management.
+Admin sessions expire after one hour. Sign out clears the current session. Public research remains available. Login attempts are throttled within the running application process. This lightweight single-admin gate is suitable for the university deployment, not a substitute for production identity management.
 
 References: [RDFLib](https://github.com/RDFLib/rdflib), [Pyvis](https://github.com/WestHealth/pyvis), [Firecrawl](https://docs.firecrawl.dev/features/search), [APINex](https://apinex.bond/developers/models/chat), [VirusTotal](https://docs.virustotal.com/reference/domain-info).
