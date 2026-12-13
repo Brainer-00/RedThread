@@ -6,6 +6,7 @@ import streamlit as st
 from knowledge import N, RULES, build, infer, demo, explain
 from investigation import investigate, transcribe, assessment
 from ui.graph import draw, label, COLORS
+from ai_client import DEFAULT_MODEL, check_connection, interpretation
 
 HERE=Path(__file__).resolve().parent
 LOGO=HERE/'assets'/'redthread.svg'
@@ -13,18 +14,25 @@ LOGO=HERE/'assets'/'redthread.svg'
 def header():
     st.markdown('<style>'+ (HERE/'styles.css').read_text()+'</style>',unsafe_allow_html=True)
     st.sidebar.image(str(LOGO),width=170)
-    st.sidebar.caption('Evidence-led scam investigation')
-    st.markdown('<div class="rt-header"><div><h1>RedThread</h1><p>Scam investigation &amp; evidence correlation</p></div><span>RESEARCH WORKSPACE</span></div>',unsafe_allow_html=True)
+    st.sidebar.caption('Investigation workspace')
+    st.markdown('<div class="rt-header"><div><h1>RedThread</h1><p>Scam investigation &amp; evidence correlation</p></div><span>CASE WORKSPACE</span></div>',unsafe_allow_html=True)
 
 def provider_settings():
     with st.sidebar:
         with st.expander('Service connections',expanded=False):
             st.caption('Use your own keys. They are held in this browser session and are never added to the repository.')
             fire=st.text_input('Firecrawl API key',type='password',key='fire_key')
-            gem=st.text_input('Gemini API key',type='password',key='gem_key')
-            model=st.text_input('Gemini model',value='gemini-3.8-flash',key='gem_model')
+            gem=st.text_input('APINex API key',type='password',key='gem_key')
+            model=st.text_input('Model ID',value=DEFAULT_MODEL,key='gem_model')
             vt=st.text_input('VirusTotal API key',type='password',key='vt_key')
-            st.markdown('[Firecrawl](https://firecrawl.dev/) · [Google AI Studio](https://aistudio.google.com/apikey) · [VirusTotal](https://www.virustotal.com/gui/my-apikey)')
+            if st.button('Test AI connection',disabled=not bool(gem),use_container_width=True):
+                try:
+                    with st.spinner('Checking model access…'):
+                        check_connection(gem,model)
+                    st.success('Model responded successfully.')
+                except Exception:
+                    st.error('Connection failed. Check your APINex key, model ID and allowance.')
+            st.markdown('[Firecrawl](https://firecrawl.dev/) · [APINex](https://apinex.bond) · [VirusTotal](https://www.virustotal.com/gui/my-apikey)')
     return fire,gem,model,vt
 
 def intake(fire,gem,model,vt):
@@ -32,7 +40,7 @@ def intake(fire,gem,model,vt):
     st.caption('Describe what happened, paste an anonymized conversation, or attach screenshots. Redact names, contact details, account numbers, faces and verification codes before uploading.')
     with st.expander('Attach screenshots',expanded=False):
         images=st.file_uploader('PNG, JPG or WebP · up to 3 images, 3 MB each',type=['png','jpg','jpeg','webp'],accept_multiple_files=True)
-        consent=st.checkbox('I have redacted the images and consent to sending them to Gemini for transcription.')
+        consent=st.checkbox('I have redacted the images and consent to sending them to the APINex gateway for transcription.')
         if st.button('Extract screenshot text',disabled=not (images and consent and gem),use_container_width=True):
             try:
                 with st.spinner('Reading screenshots…'):
@@ -40,23 +48,24 @@ def intake(fire,gem,model,vt):
                     st.session_state.case_story=(st.session_state.get('case_story','')+'\n\n'+text).strip()
                 st.success('Text extracted. Review and correct it before submitting.')
             except (Exception) as exc:
-                st.error(str(exc) if isinstance(exc,ValueError) else 'Screenshot extraction failed. Check Gemini access or paste the relevant text manually.')
-        if images and not gem: st.caption('Enter a Gemini key under Service connections to read screenshots.')
+                st.error(str(exc) if isinstance(exc,ValueError) else 'Screenshot extraction failed. Check APINex model access or paste the relevant text manually.')
+        if images and not gem: st.caption('Enter an APINex key under Service connections to read screenshots.')
     story=st.text_area('Incident description / reviewed screenshot text',height=145,key='case_story',placeholder='Example: I received a job offer on WhatsApp and was asked to pay a registration fee before starting.')
     domain=st.text_input('Public website to check (optional)',placeholder='example.com',help='Enter a public business website, not a person’s name, handle or private link.')
     c1,c2=st.columns(2)
     with c1:
-        research=st.checkbox('Research public reports',value=True,help='Only a generic scam topic and the explicitly supplied public domain are sent to Firecrawl.')
-        reddit=st.checkbox('Include Reddit discussions',value=True,disabled=not research)
+        research=st.toggle('Research public reports',value=True,help='Only a generic scam topic and the explicitly supplied public domain are sent to Firecrawl.')
+        reddit=st.toggle('Include Reddit discussions',value=True,disabled=not research)
     with c2:
-        ai=st.checkbox('Use Gemini for evidence extraction',value=False,disabled=not bool(gem),help='The redacted evidence text and public excerpts will be sent to Gemini if enabled.')
-        reputation=st.checkbox('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),help='Sends only the supplied public domain to VirusTotal.')
+        ai=st.toggle('Use AI for evidence extraction',value=False,disabled=not bool(gem),help='The redacted evidence text and public excerpts will be sent to APINex and its model provider if enabled.')
+        reputation=st.toggle('Check domain reputation with VirusTotal',value=False,disabled=not bool(vt and domain.strip()),help='Sends only the supplied public domain to VirusTotal.')
     if research and not fire: st.caption('Public search may require a Firecrawl key. Local evidence analysis still works without one.')
     if st.button('Investigate',type='primary',use_container_width=True):
         try:
             with st.spinner('Extracting evidence and researching public sources…'):
                 result=investigate(story,domain,fire,gem if ai else '',model,research,reddit,vt if reputation else '')
             st.session_state.result=result
+            st.session_state.pop('ai_notes',None)
             st.session_state.case_revision=st.session_state.get('case_revision',0)+1
         except ValueError as exc: st.error(str(exc))
         except Exception: st.error('Investigation could not finish. Check the service settings and try again.')
@@ -98,7 +107,7 @@ def render():
         pairs=list(combinations([r.id for r in active],2))
         independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
         filters=st.multiselect('Visible node types',list(COLORS),default=list(COLORS),key=key+'filters')
-        inferred=st.checkbox('Show inferred relationships',True,key=key+'inferred')
+        inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     graph,derived=infer(base); finding=assessment(graph,case_id)
     associations=list(graph.subject_objects(N.possibleAssociation))
@@ -126,6 +135,19 @@ def render():
             st.caption(f"{rep['harmless']} harmless / {rep['undetected']} undetected. Vendor signals are not a scam probability.")
             if rep['reputation'] is not None: st.caption('VirusTotal community reputation: '+str(rep['reputation']))
         else: st.caption('No domain reputation report available.')
+        if mode=='Investigation':
+            st.divider()
+            st.markdown('##### AI interpretation')
+            st.caption('Optional explanation of the current evidence. Redacted case text and public excerpts will be sent to APINex. This does not alter the rule results.')
+            note_key=(key,tuple(sorted(r.id for r in active)),tuple(sorted(reviewed)),tuple(sorted(independent)))
+            if st.button('Explain evidence',disabled=not bool(gem),use_container_width=True):
+                try:
+                    with st.spinner('Preparing interpretation…'):
+                        note=interpretation(gem,model,next(r for r in active if r.id==case_id),finding,active)
+                    st.session_state.ai_notes=(note_key,note)
+                except Exception: st.error('AI interpretation unavailable. The rule assessment remains valid.')
+            saved=st.session_state.get('ai_notes')
+            if saved and saved[0]==note_key: st.write(saved[1])
     evidence,findings,rules,triples=st.tabs(['Source evidence','Inferred relationships','Logic rules','Knowledge base'])
     with evidence:
         st.caption('Public search results are excerpts, not verified full reports. Exact phrases support extracted candidate facts, but their meaning still requires review.')

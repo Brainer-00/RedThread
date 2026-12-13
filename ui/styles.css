@@ -16,3 +16,16 @@
 a{color:#f08b8b;text-underline-offset:3px}
 ::selection{background:#8d4147;color:#fff}
 @media(max-width:760px){.block-container{padding:1rem .85rem 2rem}.rt-header{align-items:flex-start}.rt-header span{display:none}.rt-header h1{font-size:1.8rem}}
+
+/* Transitions are local to controls; no distracting global page animation. */
+[data-testid="stSidebar"] [role="radiogroup"]{gap:.35rem}
+[data-testid="stSidebar"] [role="radiogroup"] label{padding:.42rem .6rem;border-radius:7px;transition:background-color 160ms ease}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover{background:#242a33}
+.stButton button,[data-testid="stDownloadButton"] button,[data-testid="stExpander"] summary,[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea{transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease}
+.stButton button:focus-visible,[data-testid="stDownloadButton"] button:focus-visible{outline:2px solid #f08b8b;outline-offset:2px}
+[data-testid="stTabs"] [role="tab"]{transition:color 180ms ease,background-color 180ms ease;padding:.65rem 1rem}
+[data-testid="stTabs"] [role="tab"]:hover{background:#20262f}
+[data-testid="stToggle"] label{cursor:pointer}
+[data-testid="stToggle"] [role="switch"],[data-testid="stToggle"] [role="switch"] *{transition:background-color 180ms ease,transform 180ms cubic-bezier(.2,.8,.2,1)}
+[data-testid="stFileUploaderDropzone"]{border:1px dashed #414956;border-radius:9px;background:#161a20}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
