@@ -90,7 +90,9 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             if domain: case.domains[domain]=domain
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
             warnings.append('AI extraction unavailable; local keyword extraction used.')
-    if research:
+    if research and not fire_key:
+        warnings.append('Public research unavailable: Firecrawl is not configured.')
+    if research and fire_key:
         seen=set()
         for query,reddit in research_queries(case,domain,community):
             queries.append(query+(' (Reddit)' if reddit else ''))

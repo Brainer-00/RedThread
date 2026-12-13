@@ -4,7 +4,7 @@ import re
 import requests
 
 BASE_URL='https://api.apinex.bond/v1'
-DEFAULT_MODEL='gemini/3.8-flash'
+DEFAULT_MODEL='free/gemini-4-hydrogen'
 
 def chat(key, model, instructions, content, max_tokens=1800):
     if not key: raise ValueError('Enter an APINex API key.')

@@ -27,6 +27,7 @@ def extract_local(r):
 
 
 def search(query, api_key, reddit=False, limit=8):
+    if not api_key: raise ValueError('Firecrawl is not configured.')
     q = query.strip()[:180] + ' scam fraud incident report' + (' site:reddit.com' if reddit else '')
     headers = {'Authorization': 'Bearer ' + api_key} if api_key else {}
     # Search snippets only: avoids scraping private content, keeps payload and costs small.

@@ -17,9 +17,9 @@ python -m streamlit run app.py
 ## Use RedThread
 
 1. Choose Investigation. Describe an anonymized incident or supply a public website.
-2. Optional: enter your own APINex key, upload up to three redacted screenshots, explicitly consent to transcription, and review the extracted text.
+2. Optional: sign in as administrator, upload up to three redacted screenshots, explicitly consent to transcription, and review the extracted text.
 3. Optional: enable public research with Firecrawl (the query contains only generic scam topics and the explicitly supplied public domain). Reddit search is optional.
-4. Optional: enable AI extraction or a read-only VirusTotal domain report with your own API keys.
+4. Optional: enable AI extraction or a read-only VirusTotal domain report when signed in as administrator.
 5. Submit. Explore the graph, evidence, assessment and inferred relationships. Use evidence controls to remove reports or confirm independence. Export RDF/Turtle or inspect the rules.
 6. Example case provides a no-key synthetic dataset.
 
@@ -29,9 +29,11 @@ No keys are committed or required for local text analysis. Do not upload private
 
 ## AI gateway
 
-APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is gemini/3.8-flash; model access depends on your account. Use Test AI connection before submitting evidence. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
+APINex uses the OpenAI-compatible https://api.apinex.bond/v1/chat/completions endpoint. Set the model ID to a vision-enabled Gemini model listed in your account. The default is free/gemini-4-hydrogen; model access depends on your account. Use Test AI connection before submitting evidence. Screenshots require a vision-capable model. The optional AI interpretation receives only the current case, selected source excerpts, and rule results. It never inserts assertions or changes the assessment.
 
 ## Architecture
+
+- ui/admin.py: server-side admin session and secret access
 
 - app.py: entry point
 - ai_client.py: APINex transport and bounded interpretation
@@ -49,6 +51,16 @@ A reported tactic or matching mention does not prove fraud. VirusTotal vendor de
 
 ## Deployment
 
-Streamlit Community Cloud, main branch, app.py, Python 3.12. API keys are entered by the tester and not shared through public server secrets. Do not add secrets to Git.
+Streamlit Community Cloud, main branch, app.py, Python 3.12. Only administrators can use external providers. Public sessions run local analysis and the example case. Configure server-side secrets in Streamlit Community Cloud > app settings > Secrets (or .streamlit/secrets.toml locally). Never commit that file.
+
+~~~toml
+ADMIN_PASSWORD = "replace-with-a-long-unique-random-password-at-least-16-characters"
+APINEX_API_KEY = "replace-with-key"
+APINEX_MODEL = "free/gemini-4-hydrogen"
+FIRECRAWL_API_KEY = "replace-with-key"
+VIRUSTOTAL_API_KEY = "replace-with-key"
+~~~
+
+Admin sessions expire after one hour. Sign out clears the current session. Login attempts are throttled within the running application process. This lightweight single-admin gate is suitable for the university deployment, not a substitute for production identity management.
 
 References: [RDFLib](https://github.com/RDFLib/rdflib), [Pyvis](https://github.com/WestHealth/pyvis), [Firecrawl](https://docs.firecrawl.dev/features/search), [APINex](https://apinex.bond/developers/models/chat), [VirusTotal](https://docs.virustotal.com/reference/domain-info).
