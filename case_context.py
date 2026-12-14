@@ -36,6 +36,13 @@ PLACES=('Karachi','Sindh','Lahore','Punjab','Islamabad','Rawalpindi','Peshawar',
 OFFICIAL_TRAFFIC={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk'}
 def topics(text):
     found=[name for name,pattern in TOPIC_PATTERNS.items() if re.search(pattern,text,re.I)]
+    # "Challan" is a common standalone term in Pakistan. Resolve it using the
+    # surrounding notice/payment context rather than requiring "traffic" or "e-".
+    if 'traffic_fine' not in found and re.search(r'\bchal{1,2}[ae]n(?:s)?\b',text,re.I):
+        if not set(found)&{'tax_notice','utility_bill'} and (
+            re.search(r'\b(?:traffic|vehicle|car|bike|driv\w*|fine|violation|police|sms|ticket|payment|pay|alert|received|register\w*)\b',text,re.I)
+            or set(places(text))&{'Karachi','Sindh','Lahore','Punjab','Islamabad','Rawalpindi','Peshawar','Quetta','Pakistan'}):
+            found.insert(0,'traffic_fine')
     # Payment providers mentioned in a traffic/utility/tax notice do not change the subject.
     if any(name in found for name in ('traffic_fine','utility_bill','tax_notice')):
         found=[name for name in found if name not in ('banking',)]
@@ -45,7 +52,8 @@ def places(text):
     return [name for name in PLACES if re.search(r'\b'+re.escape(name)+r'\b',text,re.I)]
 
 def official_traffic(url):
-    host=(urlsplit(url).hostname or '').lower()
+    try: host=(urlsplit(url).hostname or '').lower()
+    except (ValueError,TypeError): return False
     return any(host==d or host.endswith('.'+d) for d in OFFICIAL_TRAFFIC)
 
 def report_context(case,report):
@@ -65,3 +73,27 @@ def report_context(case,report):
         cities=wanted&{'Lahore','Punjab','Islamabad','Rawalpindi','Peshawar','Quetta','London','Dubai'}
         if cities and not cities&actual: return False
     return True
+
+
+# Public reference destinations independently identified on recognized publishers.
+# These are fallback fetch targets only, not stored articles or pre-written verdicts.
+KARACHI_TRAFFIC_REFERENCES=(
+    ('Karachi Police e-challan fraud advisory','https://karachipolice.gov.pk/public-announcement/beware-of-fraud-e-challan-messages/'),
+    ('Geo News — Karachi traffic police warning','https://www.geo.tv/latest/626089-karachi-traffic-police-warn-citizens-of-fake-e-challan-sms-scam'),
+    ('ProPakistani — Karachi traffic police warning','https://propakistani.pk/2025/10/30/karachi-traffic-police-warns-citizens-about-fake-e-challan-sms/'),
+)
+
+def verification_targets(case):
+    if 'traffic_fine' in topics(case.text) and set(places(case.text))&{'Karachi','Sindh'}:
+        return KARACHI_TRAFFIC_REFERENCES
+    return ()
+
+def retry_queries(case):
+    """Simpler searches if a topic-aware first pass produced no contextual hit."""
+    known=topics(case.text)
+    if not known: return []
+    location=' '.join(places(case.text)[:2])
+    if known[0]=='traffic_fine':
+        return [(' '.join(x for x in (location,'challan SMS fake police') if x),False),
+                (' '.join(x for x in (location,'e-challan official verification') if x),False)]
+    return [(' '.join(x for x in (location,TOPIC_TERMS[known[0]],'official advisory') if x),False)]

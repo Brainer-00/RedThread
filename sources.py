@@ -98,6 +98,7 @@ SPECIFIC_TACTICS={
 }
 def tactic_supported(name,evidence):
     if name not in SPECIFIC_TACTICS: return True
+    if name in ('crypto_casino','task_deposit'): return bool(re.search(PATTERNS[name],evidence,re.I))
     return bool(re.search(PATTERNS[name],evidence,re.I) or SPECIFIC_TACTICS[name] in topics(evidence))
 
 def extract_local(r,preserve_method=False):
@@ -244,8 +245,9 @@ def read_public_source(report, api_key, blocked=()):
     picked=sorted(ranked[:3])
     excerpt='\n\n'.join(p for _,p in picked)[:1900].strip()
     if len(excerpt)<80: return report
-    report.text='Article passage:\n'+excerpt+'\n\nSearch excerpt:\n'+report.text[:500]
-    report.source_kind='Article passage + search excerpt'
+    original=report.text.strip()
+    report.text='Article passage:\n'+excerpt+('\n\nSearch excerpt:\n'+original[:500] if original else '')
+    report.source_kind='Article passage + search excerpt' if original else 'Article passage · public reference'
     return report
 
 

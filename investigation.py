@@ -9,7 +9,7 @@ from sources import search, extract_ai, extract_local, read_public_source, sourc
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
 from knowledge import build, infer
-from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic
+from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic, retry_queries, verification_targets
 import json
 
 PUBLIC_TOPICS = {
@@ -227,6 +227,35 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 if row.source in seen: continue
                 seen.add(row.source)
                 records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
+        # If the initial search missed the subject or locality, retry with shorter queries.
+        if topics(case.text) and not any(report_context(case,r) for r in records):
+            emit('No contextual sources yet · refining search',stage='search')
+            for query,reddit in retry_queries(case):
+                if query in queries: continue
+                queries.append(query)
+                try:
+                    for row in search(query,fire_key,reddit,limit=5):
+                        if row.source in seen: continue
+                        seen.add(row.source); records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
+                        emit('Found '+(urlsplit(row.source).hostname or 'public source'),row,stage='search')
+                except (requests.RequestException,ValueError,KeyError,TypeError):
+                    warnings.append('A refined public search failed; available sources retained.')
+        # Recover public verification material directly from known reference destinations
+        # if search missed the subject. No static excerpts or invented evidence enter the case.
+        blocked=set(case.domains)-GENERIC_DOMAINS
+        if domain: blocked.add(domain)
+        if not any(report_context(case,r) for r in records):
+            for title,url in verification_targets(case):
+                if url in seen or not source_link(url,blocked): continue
+                candidate=Report('R'+str(len(records)+1).zfill(2),title,'',url)
+                emit('Checking public reference · '+(urlsplit(url).hostname or 'source'),stage='search')
+                try:
+                    read_public_source(candidate,fire_key,blocked)
+                except (requests.RequestException,ValueError,KeyError,TypeError): continue
+                if not candidate.text.strip() or not report_context(case,candidate): continue
+                seen.add(url); records.append(candidate)
+                emit('Found '+(urlsplit(url).hostname or 'public source'),candidate,stage='search')
+                if sum(report_context(case,r) for r in records)>=2: break
         # Preserve diversity, with one result per host before taking further results.
         host_counts={}
         for row in records:
@@ -238,7 +267,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
         if domain: blocked.add(domain)
-        eligible=[r for r in records if source_link(r.source,blocked)]
+        eligible=[r for r in records if not r.source_kind.startswith('Article passage') and source_link(r.source,blocked)]
         articles=[]; social=[]; read_hosts=set()
         for row in eligible:
             host=(urlsplit(row.source).hostname or '').removeprefix('www.')
@@ -276,6 +305,8 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     warnings.append('Some public excerpts could not be analyzed by either AI route; keyword extraction used for those excerpts.')
                     records[i:i+3]=[extract_local(r) for r in batch]
         else: records=[extract_local(r) for r in records]
+        if topics(case.text) and not any(report_context(case,r) or reasoning_match(case,r) for r in records):
+            warnings.append('No subject-specific public evidence was recovered after refined research. Background sources are not verification; use an independently located official channel.')
     if domain and not vt_key:
         warnings.append('Domain reputation unavailable: VirusTotal is not configured.')
     if domain and vt_key:

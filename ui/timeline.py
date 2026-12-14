@@ -18,7 +18,7 @@ def analytics_data(reports,case_id,selected):
     platforms=Counter(platform_name(r.source) for r in public)
     return public,dated,counts,platforms
 
-def render_timeline(reports,case_id,selected,reputation=None):
+def render_timeline(reports,case_id,selected,reputation=None,verification_ids=()):
     public,dated,counts,platforms=analytics_data(reports,case_id,selected)
     st.markdown('#### Reporting activity')
     st.caption('Publication dates are not confirmed incident dates. Counts describe this retrieved sample only.')
@@ -66,7 +66,7 @@ def render_timeline(reports,case_id,selected,reputation=None):
         if reputation: blocked.add(reputation['domain'])
         for r in dated:
             with st.expander(r.published+(' (approx.)' if 'approximate' in r.date_origin else '')+' · '+r.title[:100]):
-                st.caption('Included in reasoning' if r.id in selected else 'Background or excluded')
+                st.caption('Included in reasoning' if r.id in selected else 'Topic verification' if r.id in verification_ids else 'Background or excluded')
                 show_source(r,blocked,compact=True,context='timeline')
     unknown=len(public)-len(dated)
     if unknown:

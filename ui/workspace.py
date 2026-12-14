@@ -137,9 +137,9 @@ def render():
         st.caption(f'{len(ids)} reports selected for reasoning.')
         active=[r for r in reports if r.id==case_id or r.id in ids]
         domains=sorted({d for r in active for d in r.domains})
-        reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' else [],key=key+'domains',help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
+        reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' and 'work-offer.example' in domains else [],key=key+'domains'+','.join(ids),help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
         pairs=list(combinations([r.id for r in active],2))
-        independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
+        independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs'+','.join(ids),format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
         filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform','Campaign'],key=key+'filters')
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     verification=[r for r in reports if r.id!=case_id and relevance(case,r)==VERIFICATION and r.id not in ids] if mode=='Investigation' else []
@@ -161,6 +161,7 @@ def render():
         subjects=[TOPIC_TERMS[t] for t in topics(case.text)]
         if subjects: st.caption('Research context: '+ ' · '.join(subjects))
         if not default_ids and verification: st.caption('Topic verification sources were found, but no matching scam pattern is established by them.')
+        if not ids and not verification and len(reports)>1: st.caption('Only background sources were recovered; they do not verify the submitted scenario.')
     st.markdown('**'+finding['status']+'**')
     if mode=='Investigation' and 'Screenshot evidence (machine-read; verify against original):' in case.text:
         with st.expander('What RedThread read from your screenshot',expanded=False):
@@ -213,7 +214,7 @@ def render():
         draw(graph,reports,case_id,filters,inferred)
         st.caption('Select a node to inspect its source. Search and press Enter. Drag to explore; pause motion for a stable view. Solid coral links indicate selection for reasoning, not a finding of fraud. Teal and gray dotted links indicate verification and background; violet dashed links are inferred.')
     with activity_tab:
-        render_timeline(reports,case_id,ids,rep)
+        render_timeline(reports,case_id,ids,rep,verification_ids={r.id for r in verification})
     with st.container():
         st.markdown('#### Assessment details')
         for p in finding['patterns']: st.text(p)
