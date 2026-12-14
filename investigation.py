@@ -123,6 +123,7 @@ def relevance(case,report):
     """Separate contextual research from evidence of a matching scam pattern."""
     case_domains={d.removeprefix('www.') for d in case.domains}-GENERIC_DOMAINS
     report_domains={d.removeprefix('www.') for d in report.domains}
+    if 'traffic_fine' in topics(case.text) and report_context(case,report) and official_traffic(report.source): return VERIFICATION
     if case_domains&report_domains: return 'Shared website'
     common=set(case.campaigns)&set(report.campaigns)
     shared=set(case.tactics)&set(report.tactics)
@@ -131,7 +132,6 @@ def relevance(case,report):
     context=report_context(case,report)
     # The same channel (e.g. SMS), or generic payment/credential words, cannot bridge unrelated subjects.
     if expected and not context: return BACKGROUND
-    if 'traffic_fine' in expected and official_traffic(report.source): return VERIFICATION
     if common and shared&diagnostic: return 'Same brand + warning signs'
     if context and shared&diagnostic: return 'Similar warning signs'
     # For cases outside the predefined context vocabulary, require a specific shared brand
