@@ -66,19 +66,19 @@ The **Example case** provides a synthetic, no-key walkthrough of the reasoning e
 RedThread/
 ├── app.py                  # Streamlit entry point
 ├── investigation.py        # Investigation pipeline and assessment
+├── case_context.py         # Public topic and relevance checks
 ├── ai_client.py            # Model routing and structured response validation
 ├── vision.py               # Image preprocessing, vision and OCR
 ├── sources.py              # Public research and fact extraction
 ├── knowledge.py            # RDF representation and SPARQL inference
 ├── ui/                     # Interface, graph, analytics and admin settings
 ├── docs/                   # Branding and application screenshots
-├── test_knowledge.py       # Knowledge and reasoning regression tests
-├── test_ai_client.py       # AI, vision and fallback regression tests
+├── test_*.py               # Six regression suites
 ├── requirements.txt        # Python dependencies
 └── packages.txt            # Tesseract system dependency for Streamlit Cloud
 ~~~
 
-Topic-aware research recognizes ordinary notice terminology and retries shorter queries when initial results miss the subject. For Karachi traffic notices, a small public reference directory provides fetch targets if search fails; only successfully retrieved passages become sources. Topic-aware research separates verification sources (such as official notices) from default scam-pattern evidence. Recognized public subject and locality terms guide queries; topic-specific labels require matching evidence vocabulary. All retrieved reports remain visible on the graph by default: coral solid links identify reports selected for reasoning, teal dotted links identify verification context, gray dotted links identify background or excluded reports, and violet dashed links identify inferred relations. Background and verification sources have provenance-only RDF links and cannot trigger scam-pattern rules unless explicitly selected. The graph has settling physics, drag, zoom, focus, search and a pause/resume motion control. Verification sources appear as teal dotted contextual links in the graph and as provenance-only RDF statements, without being marked as public scam-pattern evidence or entering the inference rules. The Reasoning rules tab presents quantified predicate-logic notation, English explanations and expandable executable SPARQL.
+Topic-aware research selects public concepts and localities, retries missing context, and fetches known public references when appropriate. The graph distinguishes reports selected for reasoning (solid coral), verification sources (dotted teal), background sources (dotted gray), and inferred relations (dashed violet). Verification and background sources are provenance-only unless selected for reasoning. The Reasoning rules tab shows predicate logic, English explanations and executable SPARQL.
 
 The symbolic engine computes a finite positive-rule closure using 11 SPARQL CONSTRUCT rules. These rules derive shared tactics, warning combinations, reviewed associations, public brand and domain patterns, reputation signals and precautionary recommendations. AI extracts candidate facts and explains rule-derived findings; its final explanation does not insert facts or change the formal result. Source independence and domain specificity remain human-reviewed.
 
@@ -122,9 +122,15 @@ All visitors can use configured investigation services without signing in. Only 
 ~~~bash
 python test_knowledge.py
 python test_ai_client.py
+python test_graph.py
+python test_research.py
+python test_scenarios.py
+python test_release.py
 ~~~
 
-The [release checks](https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml) also verify Python compilation and Streamlit startup with the synthetic example. For a manual walkthrough, select **Example case**, inspect a source node, exclude a report, compare inferred facts, and export the Turtle file.
+The screenshot scenario tests require Tesseract and DejaVu Sans. The [release checks](https://github.com/Brainer-00/RedThread/actions/workflows/release-checks.yml) also verify Python compilation and Streamlit startup with the synthetic example. For a manual walkthrough, select **Example case**, inspect a source node, exclude a report, compare inferred facts, and export the Turtle file.
+
+The tests cover local and international scam scenarios, real OCR, provider failures, source relevance, graph classification and filters, public submission, analytics and RDF/Turtle round-trip. Empty submissions are rejected before provider calls.
 
 ## Limitations and privacy
 
@@ -140,9 +146,3 @@ The [release checks](https://github.com/Brainer-00/RedThread/actions/workflows/r
 
 Repository branding is maintained in `docs/` and `ui/assets/`, including the reusable [social preview artwork](docs/social-preview.svg).
 
-
-### Scenario regression coverage
-The automated scenario suite covers Pakistani benefit, SIM and identity notices; task scams, unexpected packages and QR-code lures, rentals, invoices, romance, event tickets, recovery offers, and ordinary notification cases. Unfamiliar subjects can use bounded non-identifying public research concepts; these exploratory matches are verification context, not new inference rules. The suite also generates a screenshot and runs real local OCR with mocked research providers to test image-only intake. Live provider coverage remains variable.
-
-
-The Investigate action stays enabled while typing or attaching evidence. Empty submissions are validated before calling any provider. The final release suite also verifies analytics aggregation, RDF/Turtle round-trip, public UI submission and shared-publisher inspection.

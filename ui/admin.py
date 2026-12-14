@@ -18,7 +18,6 @@ FAILURE_WINDOW = 120
 MAX_FAILURES = 8
 
 def secret(name, default=''):
-    # Streamlit secrets are normally top-level; also accept common TOML sections.
     try:
         value=st.secrets.get(name)
         if value is None:
@@ -91,7 +90,7 @@ PROVIDERS = (
 
 @st.cache_resource(show_spinner=False)
 def provider_overrides():
-    # ponytail: process-local overrides shared by all sessions; permanent changes belong in Cloud Secrets.
+    # Shared runtime overrides reset on restart.
     return Lock(), {}
 
 @st.cache_resource(show_spinner=False)

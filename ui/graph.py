@@ -8,12 +8,10 @@ from urllib.parse import urlsplit
 import streamlit.components.v1 as components
 from pyvis.network import Network
 from rdflib import RDF, RDFS, Literal
-from knowledge import N, entity
+from knowledge import N, entity, is_generic_domain
 from sources import source_link, report_destination
-from knowledge import is_generic_domain
 from ui.progress import PUBLISHERS
 
-BRANDS={'Discord':('discord','5865F2'),'Reddit':('reddit','FF4500'),'WhatsApp':('whatsapp','25D366'),'Telegram':('telegram','26A5E4'),'Instagram':('instagram','E4405F'),'Facebook':('facebook','0866FF'),'VirusTotal':('virustotal','8A91F5'),'Trustpilot':('trustpilot','00B67A'),'YouTube':('youtube','FF3333'),'X':('x','E2E8F0'),'TikTok':('tiktok','ffffff')}
 HOST_BRANDS={'discord.com':'Discord','reddit.com':'Reddit','whatsapp.com':'WhatsApp','telegram.org':'Telegram','t.me':'Telegram','instagram.com':'Instagram','facebook.com':'Facebook','virustotal.com':'VirusTotal','trustpilot.com':'Trustpilot','youtube.com':'YouTube','x.com':'X','tiktok.com':'TikTok','twitter.com':'X'}
 
 def source_brand(host):
@@ -21,9 +19,8 @@ def source_brand(host):
     return next((brand for domain,brand in HOST_BRANDS.items() if host==domain or host.endswith('.'+domain)), '')
 
 def brand_url(name):
-    b=BRANDS.get(name)
     host=next((d for d,n in HOST_BRANDS.items() if n==name),None)
-    return 'https://www.google.com/s2/favicons?sz=64&domain='+host if b and host else None
+    return 'https://www.google.com/s2/favicons?sz=64&domain='+host if host else None
 
 REPORT_STYLES={'selected':('#ed8b8b','Selected for reasoning','Included in formal reasoning. Selection alone does not establish fraud.'),'verification':('#5cbfb1','Topic verification','Context only; not included in scam-pattern reasoning.'),'background':('#8593a6','Background / excluded','Retrieved or excluded; not included in formal reasoning.')}
 
@@ -63,7 +60,6 @@ def label(g,node):
     return str(g.value(node,RDFS.label) or node)
 
 def make_network(g,reports,case_id,filters,show_inferred):
-    # The RDF graph is unchanged. The initial view intentionally hides redundant visual edges.
     net=Network(height='620px',width='100%',bgcolor='#111419',font_color='#d7dae0',directed=True,cdn_resources='in_line')
     case_node=entity('report',case_id)
     report_map={str(entity('report',r.id)):r for r in reports}
@@ -72,7 +68,6 @@ def make_network(g,reports,case_id,filters,show_inferred):
     blocked.update(str(g.value(d,RDFS.label)) for d in g.objects(case_node,N.checkedDomain) if g.value(d,RDFS.label))
     meta={}; allowed=set()
     groups={typ:[n for n in sorted(g.subjects(RDF.type,N[typ]),key=str) if n!=case_node] for typ in filters}
-    # Stable rings with spacing proportional to the number of visible entities.
     rings=[(['Report'],200),(['Tactic','Platform','Domain','Campaign'],350),(['Source'],500)]
     positions={case_node:(0,0)}
     previous=0
@@ -147,7 +142,6 @@ def make_network(g,reports,case_id,filters,show_inferred):
                 context=p==N.contextVerification
                 retrieval=p==N.retrievedReport or context
                 selected=p==N.retrievedReport and report_category(g,case_node,y)=='selected'
-                # Keep the original edges available, but hide non-case similarity links initially.
                 secondary=(derived and not strong and (case_node not in (x,y) or p==N.similarPattern or (p==N.publicPatternMatch and (x,N.publicBrandPattern,y) in g))) or (not derived and not retrieval and case_node not in (x,y) and p not in (N.reportedBy,N.checkedDomain))
                 net.add_edge(str(x),str(y),title='Selected for reasoning (not proof of fraud)' if selected else desc,dashes=[2,5] if retrieval and not selected else derived,
                     color={'color':'#b3a1ef' if derived else '#ed8b8b' if selected else '#5cbfb1' if context else '#8593a6' if retrieval else '#5a6878',

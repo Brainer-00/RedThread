@@ -35,7 +35,6 @@ def source_tile(report):
     host=(urlsplit(report.source).hostname or 'Public source').lower()
     known=next((d for d in PUBLISHERS if host==d or host.endswith('.'+d)),None)
     label=PUBLISHERS.get(known,host)
-    # Only the fixed publisher identifier is used in a favicon request.
     if known:
         icon='<img src="https://www.google.com/s2/favicons?sz=32&amp;domain='+escape(known,quote=True)+'" alt="" width="16" height="16" loading="lazy" referrerpolicy="no-referrer">'
     else:
@@ -115,7 +114,7 @@ def run_investigation(fn, args, activity):
     events=Queue()
     def notify(message,source=None,stage=None):
         events.put((message,source,stage))
-    # The worker is joined before returning: no orphaned requests or Streamlit calls off-thread.
+    # Join the worker before returning.
     with ThreadPoolExecutor(max_workers=1) as pool:
         future=pool.submit(fn,*args,notify)
         while not future.done() or not events.empty():

@@ -2,12 +2,11 @@
 from pathlib import Path
 from html import escape
 from itertools import combinations
-from urllib.parse import urlsplit
 import streamlit as st
 import time
 from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain, add_verification_context
-from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS, is_generic_domain
+from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, is_generic_domain
 from case_context import topics, TOPIC_TERMS, public_anchors
 from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
 from ui.graph import draw, label, COLORS
@@ -63,8 +62,7 @@ def intake(fire,gem,model,vt,second,second_model):
         domain=st.text_input('Website to investigate (optional)',placeholder='example.com',help='A public business website, not a private account or private URL.')
         if gem:
             st.caption('Investigate sends the submitted text and attachments to APINex for AI analysis. Redact private names, faces, contact details, account numbers and verification codes first. Firecrawl searches public sources; a single public website identified in the evidence may also be checked with VirusTotal.')
-        # Always actionable: Streamlit text widgets commit on blur, not every keystroke.
-        # Clicking submits the pending widget values; validate before any provider work.
+        # Validate on click because text widgets commit on blur.
         clicked=st.button('Investigate',type='primary',use_container_width=True,key='investigate')
     activity=None
     if clicked:
@@ -83,7 +81,6 @@ def intake(fire,gem,model,vt,second,second_model):
             return st.session_state.get('result'),None
         st.session_state['_last_investigation']=time.monotonic()
         st.session_state.pop('result',None)
-        activity=None
         try:
             activity=InvestigationActivity()
             payload=[(im.type,im.getvalue()) for im in images]
@@ -150,6 +147,8 @@ def render():
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     verification=[r for r in reports if r.id!=case_id and relevance(case,r)==VERIFICATION and r.id not in ids] if mode=='Investigation' else []
     background=[r for r in reports if r.id!=case_id and r.id not in ids and r not in verification]
+    blocked={d for d in case.domains if not is_generic_domain(d)}
+    if rep: blocked.add(rep['domain'])
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     add_verification_context(base,case_id,verification)
     add_verification_context(base,case_id,background,background=True)
@@ -191,8 +190,6 @@ def render():
                 for sid in note['sources']:
                     if sid in refs:
                         r=refs[sid]
-                        blocked={d for d in case.domains if not is_generic_domain(d)}
-                        if rep: blocked.add(rep['domain'])
                         if source_link(r.source,blocked): st.link_button(sid+' · '+r.title[:95],r.source)
                         else: st.text(sid+' · '+r.title)
             if note.get('steps'):
@@ -207,8 +204,6 @@ def render():
     if verification:
         with st.expander(f'Topic verification sources ({len(verification)})',expanded=not bool(default_ids)):
             st.caption('These sources address the subject or official procedure. They are not included in the default scam-pattern inference.')
-            blocked={d for d in case.domains if d.removeprefix('www.') not in GENERIC_DOMAINS}
-            if rep: blocked.add(rep['domain'])
             for r in verification:
                 if source_link(r.source,blocked): st.link_button('Verify '+r.id+' · '+r.title[:95],r.source)
                 else: st.text(r.id+' · '+r.title)
@@ -252,8 +247,6 @@ def render():
                 if r.id!=case_id: st.caption('Source reference: '+r.id)
                 st.caption(r.method+' · '+r.source_kind)
                 if r.source.startswith(('https://','http://')):
-                    blocked={d for d in case.domains if not is_generic_domain(d)}
-                    if rep: blocked.add(rep['domain'])
                     show_source(r,blocked)
                 else: st.text(r.text)
                 for name in ('tactics','domains','platforms','campaigns'):

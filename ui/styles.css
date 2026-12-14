@@ -2,22 +2,17 @@
 .block-container{padding:1.4rem 2.25rem 3rem;max-width:1500px}
 [data-testid="stSidebar"]{border-right:1px solid var(--rt-line)}
 [data-testid="stSidebar"] [data-testid="stImage"]{margin:0 0 .4rem}
-.rt-header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--rt-line);padding:0 0 1.2rem;margin:0 0 1.6rem;gap:1rem}
-.rt-header h1{padding:0;margin:0;font-size:2.15rem;font-weight:650;letter-spacing:-.035em;line-height:1.1;color:var(--rt-ink)}
-.rt-header p{margin:.5rem 0 0;color:var(--rt-muted);font-size:.95rem}
-.rt-header span{font-size:.68rem;letter-spacing:.085em;color:var(--rt-muted);white-space:nowrap}
-[data-testid="stMetric"]{border:1px solid var(--rt-line);border-radius:8px;padding:10px 12px;background:var(--rt-surface);min-width:0}
-[data-testid="stMetricValue"]{font-size:1.7rem;font-variant-numeric:tabular-nums}
+[data-testid="stMetric"]{border:1px solid var(--rt-line);border-radius:8px;padding:10px 12px;background:transparent;min-width:0}
+[data-testid="stMetricValue"]{font-size:1.5rem;font-variant-numeric:tabular-nums}
 [data-testid="stMetricLabel"]{font-size:.78rem}
 [data-testid="stExpander"] details{border-color:var(--rt-line)}
 .stButton button{font-weight:600;min-height:2.5rem}
 [data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea{line-height:1.5}
-[data-testid="stCaptionContainer"]{color:var(--rt-muted)}
+[data-testid="stCaptionContainer"]{color:#b1bac7}
 a{color:#f08b8b;text-underline-offset:3px}
 ::selection{background:#8d4147;color:#fff}
-@media(max-width:760px){.block-container{padding:1rem .85rem 2rem}.rt-header{align-items:flex-start}.rt-header span{display:none}.rt-header h1{font-size:1.8rem}}
+@media(max-width:760px){.block-container{padding:1rem .85rem 2rem}}
 
-/* Transitions are local to controls; no distracting global page animation. */
 [data-testid="stSidebar"] [role="radiogroup"]{gap:.35rem}
 [data-testid="stSidebar"] [role="radiogroup"] label{padding:.42rem .6rem;border-radius:7px;transition:background-color 160ms ease}
 [data-testid="stSidebar"] [role="radiogroup"] label:hover{background:#242a33}
@@ -27,10 +22,9 @@ a{color:#f08b8b;text-underline-offset:3px}
 [data-testid="stTabs"] [role="tab"]:hover{background:#20262f}
 [data-testid="stToggle"] label{cursor:pointer}
 [data-testid="stToggle"] [role="switch"],[data-testid="stToggle"] [role="switch"] *{transition:background-color 180ms ease,transform 180ms cubic-bezier(.2,.8,.2,1)}
-[data-testid="stFileUploaderDropzone"]{border:1px dashed #414956;border-radius:9px;background:#161a20}
+[data-testid="stFileUploaderDropzone"]{border:1px dashed #414956;border-radius:8px;background:#161a20;padding:12px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
-/* Live activity: no synthetic completion, only backend events. */
 .rt-activity{background:#15191f;border:1px solid #303641;border-radius:12px;padding:17px 20px 14px;margin:4px 0 14px;color:#e4e7ec}
 .rt-activity-head{display:flex;align-items:center;gap:12px;border-bottom:1px solid #303641;padding:0 0 15px;margin-bottom:15px}
 .rt-activity-head>svg{width:23px;height:23px;color:#e76666;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
@@ -54,28 +48,16 @@ a{color:#f08b8b;text-underline-offset:3px}
 .rt-source-tile>div{min-width:0}
 .rt-source-tile strong{font-weight:550;font-size:.78rem;display:block;line-height:1.35;color:#e2e7ed}
 .rt-source-tile small{display:block;font-size:.72rem;color:#a9b2bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
- .rt-spin{animation:rt-rotate 1.05s linear infinite;transform-origin:center}
-@keyframes rt-rotate{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.rt-spin{animation:none}}
 
-/* Warm, radial thinking indicator. It signals activity, not estimated completion. */
 .rt-think{color:#e19a7a;transform-origin:center;overflow:visible}
 .rt-think path{stroke:currentColor;stroke-width:2.5;stroke-linecap:round;animation:rt-think-pulse 1.2s linear infinite;animation-delay:calc(var(--i) * -100ms)}
 @keyframes rt-think-pulse{0%,100%{opacity:.95}50%{opacity:.15}}
 @media(prefers-reduced-motion:reduce){.rt-think path{animation:none;opacity:.8}}
-.rt-header{margin-bottom:1.1rem;padding-bottom:1rem}
-[data-testid="stMetric"]{padding:10px 12px;background:transparent}
-[data-testid="stMetricValue"]{font-size:1.5rem}
-[data-testid="stMainBlockContainer"]{padding-top:1.6rem}
-[data-testid="stTextArea"] textarea{min-height:115px}
+[data-testid="stTextArea"] textarea{min-height:115px;font-size:1rem}
 [data-testid="stStatusWidget"]{border-radius:12px}
 
-/* Compact evidence composer and readable results. */
 [data-testid="stMainBlockContainer"]{max-width:1420px;padding-top:2rem}
-[data-testid="stTextArea"] textarea{font-size:1rem}
 [data-testid="stText"]{white-space:pre-wrap;overflow-wrap:anywhere}
 [data-testid="stText"] pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-family:inherit}
-[data-testid="stFileUploaderDropzone"]{padding:12px;border-radius:8px}
-[data-testid="stCaptionContainer"]{color:#b1bac7}
 
 .rt-answer-text{font-size:1rem;line-height:1.65;color:#e2e7ed;overflow-wrap:anywhere;margin:0 0 .7rem}
