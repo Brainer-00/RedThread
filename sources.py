@@ -197,7 +197,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
     return reports
 
 
-PUBLIC_HOSTS={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk','geo.tv','thenews.com.pk','arynews.tv','tribune.com.pk','fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
+PUBLIC_HOSTS={'bisp.gov.pk','pid.gov.pk','app.com.pk','nadra.gov.pk','pta.gov.pk','sbp.org.pk','fia.gov.pk','nccia.gov.pk','uspis.gov','mcafee.com','karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk','geo.tv','thenews.com.pk','arynews.tv','tribune.com.pk','fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
 def official_service_root(u):
     # Narrow exception for a known official service; not arbitrary publisher homepages.
@@ -249,7 +249,7 @@ def read_public_source(report, api_key, blocked=()):
     text=re.sub(r'\[([^\]\n]+)\]\([^)\n]+\)',r'\1',text)
     passages=[p.strip() for p in re.split(r'\n\s*\n',text) if len(p.strip())>=55]
     if not passages: return report
-    words=('scam','giveaway','compromis','discord','impersonat','phish','deposit','fraud','account','payment','crypto','malware','mrbeast','credential','challan','traffic fine','ticketing','police','official','sms')
+    words=('scam','giveaway','compromis','discord','impersonat','phish','deposit','fraud','account','payment','crypto','malware','mrbeast','credential','challan','traffic fine','ticketing','police','official','sms','bisp','8171','brushing','unordered','qr code','withdraw','top up','restaurant','invoice','remote access','rental','escrow','recovery')
     ranked=sorted(enumerate(passages),key=lambda x:(-sum(w in x[1].lower() for w in words),x[0]))
     picked=sorted(ranked[:3])
     excerpt='\n\n'.join(p for _,p in picked)[:1900].strip()
