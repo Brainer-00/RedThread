@@ -148,3 +148,5 @@ Repository branding is maintained in `docs/` and `ui/assets/`, including the reu
 
 
 The results dashboard separates retrieved/verification/selected/background report counts from asserted and derived RDF facts. Zero inferred facts is a valid outcome when the evidence does not satisfy a rule; it does not imply that no research was performed or that the case is safe.
+
+Publication dates are recovered from explicit publication fields, labels or article-header dates; modification and crawl dates are not substitutes. When fewer than two dates are available, up to two additional eligible relevant publications can be read for date recovery without altering their evidence excerpts.

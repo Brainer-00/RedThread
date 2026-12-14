@@ -226,12 +226,17 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 except (requests.RequestException,ValueError,KeyError,TypeError):
                     emit('Search unavailable · continuing with other sources')
                     warnings.append('A public search failed or was rate-limited. Results may be incomplete.')
-        seen.clear()
+        seen.clear(); by_url={}
         for query,_ in planned:
             for row in collected.get(query,[]):
-                if row.source in seen: continue
+                if row.source in by_url:
+                    prior=by_url[row.source]
+                    if row.published and (not prior.published or ('approximate' in prior.date_origin and 'approximate' not in row.date_origin)):
+                        prior.published,prior.date_origin=row.published,row.date_origin
+                    continue
                 seen.add(row.source)
-                records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
+                prior=replace(row,id='R'+str(len(records)+1).zfill(2))
+                by_url[row.source]=prior; records.append(prior)
         if (topics(case.text) or len(public_anchors(case.text))>=2) and not any(report_context(case,r) for r in records):
             emit('No contextual sources yet · refining search',stage='search')
             for query,reddit in retry_queries(case):
@@ -288,6 +293,16 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 emit('Source unavailable · retaining search excerpt · '+host)
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(read_one,articles+social))
+        # At most two additional, relevant pages for date recovery; keep existing evidence unchanged.
+        if len({r.published for r in records if r.published})<2:
+            attempted={r.id for r in articles+social}
+            date_candidates=[r for r in eligible if r.id not in attempted and not r.published and report_context(case,r) and not any((urlsplit(r.source).hostname or '')==site or (urlsplit(r.source).hostname or '').endswith('.'+site) for site in SOCIAL_SITES.values())]
+            def recover_date(row):
+                candidate=replace(row)
+                read_one(candidate)
+                if candidate.published: row.published,row.date_origin=candidate.published,candidate.date_origin
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(recover_date,date_candidates[:2]))
         if records and gem_key:
             emit('Comparing public excerpts with the submitted case',stage='analysis')
             preferred=secondary or primary

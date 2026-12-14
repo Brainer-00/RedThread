@@ -83,6 +83,13 @@ def test():
     assert article_date({},'Published: June 12, 2025\nText')[0]=='2025-06-12'
     assert article_date({},'Scam happened on June 12, 2025')[0]==''
     assert article_date({},'Published 13:01 10 Dec 2025 GMT')[0]=='2025-12-10'
+    metadata={'og:type':'article','ogTitle':'Public warning - Publisher','modifiedTime':'2025-12-12T12:00:00Z'}
+    assert article_date(metadata,'# Public warning\n\n- October 2, 2025\n\nArticle body')==('2025-10-02','Article header date')
+    assert article_date(metadata,'# Public warning\n\n- November 26, 2025\n\nArticle body')[0]=='2025-11-26'
+    assert article_date(metadata,'# Public warning\n\nA report about an incident.\n\n- October 2, 2025')[0]==''
+    assert article_date(metadata,'# Other title\n\n- October 2, 2025')[0]==''
+    assert article_date({'modifiedTime':'2025-10-02'},'No publication date')[0]==''
+    assert article_date({'publication_date':'2025-11-26'},'')[0]=='2025-11-26'
     from investigation import relevance
     unrelated=extract_local(Report('R99','Unrelated','MrBeast controversy and criticism.','https://www.youtube.com/watch?v=example'))
     assert relevance(campaign,unrelated)=='Background / unmatched'

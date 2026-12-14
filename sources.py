@@ -63,8 +63,10 @@ def search_publication_date(value):
             return estimate.isoformat(),'Search provider relative date (approximate)'
     return '',''
 
+PUBLICATION_FIELDS=('publishedTime','article:published_time','articlePublishedTime','datePublished','publishedDate','published_time','date_published','published_at','publishedAt','publicationDate','publication_date','publishDate','og:article:published_time')
+
 def article_date(metadata,markdown):
-    for field in ('publishedTime','article:published_time','articlePublishedTime','datePublished','publishedDate','published_time','date_published','published_at'):
+    for field in PUBLICATION_FIELDS:
         result=publication_date(metadata.get(field))
         if result: return result,'Article publication metadata'
     # Only a date explicitly labeled as published, never a date mentioned in a story.
@@ -73,6 +75,20 @@ def article_date(metadata,markdown):
         if match:
             result=publication_date(match[1])
             if result: return result,'Article publication label'
+    # A standalone date immediately below the article title is a byline date.
+    # Do not treat dates in the body, footers, or modification metadata as publication dates.
+    if str(metadata.get('og:type') or metadata.get('ogType') or '').lower()=='article':
+        lines=[line.strip() for line in markdown[:6000].splitlines() if line.strip()]
+        for i,line in enumerate(lines[:20]):
+            if not re.match(r'^#\s+\S',line): continue
+            title=line[2:].strip().strip('*')
+            page_title=metadata.get('ogTitle') or metadata.get('og:title') or metadata.get('title') or ''
+            if not isinstance(page_title,str) or not (page_title.casefold()==title.casefold() or page_title.casefold().startswith(title.casefold()+' ')): break
+            if i+1<len(lines):
+                value=re.sub(r'^(?:[-*+]\s+)?','',lines[i+1]).strip('*_ ')
+                result=publication_date(value)
+                if result: return result,'Article header date'
+            break
     return '',''
 
 def extract_campaigns(r):
@@ -168,7 +184,10 @@ def search(query, api_key, reddit=False, limit=8):
         if scope and not (host==scope or host.endswith('.'+scope)): continue
         social=next((site for site in ('reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com') if host==site or host.endswith('.'+site)),None)
         if social and not is_social_post(url,social): continue
-        published,date_origin=search_publication_date(row.get('date') or row.get('publishedAt') or row.get('publishedTime') or row.get('datePublished') or '')
+        published,date_origin='',''
+        for field in (*PUBLICATION_FIELDS,'date'):
+            published,date_origin=search_publication_date(row.get(field))
+            if published: break
         seen.add(url); reports.append(Report(f'R{len(reports)+1:02}', title, text, url,published=published,date_origin=date_origin))
         if len(reports)>=limit: break
     return reports

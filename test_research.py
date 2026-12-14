@@ -70,6 +70,23 @@ def test():
         try: investigate('',images=[('image/png',b'x')])
         except ValueError: pass
         else: raise AssertionError('Unreadable image must not become evidence')
+    # Recover a second dated article from a publisher already read; do not change its excerpt.
+    from sources import search as public_search
+    with patch('sources.requests.post') as post:
+        post.return_value.json.return_value={'success':True,'data':{'news':[{'url':'https://www.ftc.gov/advisory','description':'Public advice','date':'unknown','published_at':'2025-10-02'}]}}
+        assert public_search('test','mock')[0].published=='2025-10-02'
+    first=Report('R01','First police advisory','Karachi police warn about fake challan SMS.','https://karachipolice.gov.pk/public-announcement/one')
+    second=Report('R02','Second police advisory','Karachi police warn about fraudulent challan SMS.','https://karachipolice.gov.pk/public-announcement/two')
+    def date_reader(r,*args):
+        r.published='2025-10-02' if r.source.endswith('/one') else '2025-11-26'
+        r.date_origin='Article header date'
+        r.text+=' Additional publication text.'
+        return r
+    with patch('investigation.search',return_value=[first,second]),patch('investigation.read_public_source',side_effect=date_reader):
+        rows,_,_,_=investigate(STORY,fire_key='mock',research=True,community=True)
+    assert {r.published for r in rows[1:]}=={'2025-10-02','2025-11-26'}
+    assert rows[2].text==second.text and rows[2].date_origin=='Article header date'
+    assert not any(reasoning_match(rows[0],r) for r in rows[1:])
     print('PASS: actual challan wording, variants, search retry, live-reference recovery, no invented evidence, contextual separation.')
 
 if __name__=='__main__': test()
