@@ -189,6 +189,10 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
 
 PUBLIC_HOSTS={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk','geo.tv','thenews.com.pk','arynews.tv','tribune.com.pk','fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
+def official_service_root(u):
+    # Narrow exception for a known official service; not arbitrary publisher homepages.
+    return u.hostname=='tracs.sindhpolice.gov.pk' and u.path in ('','/') and not u.query and not u.fragment
+
 def source_link(url, blocked=()):
     if not report_destination(url,blocked): return False
     try:
@@ -206,7 +210,7 @@ def source_link(url, blocked=()):
         if host=='youtube.com' or host.endswith('.youtube.com'): return u.path.startswith(('/watch','/shorts/'))
         if host=='tiktok.com' or host.endswith('.tiktok.com'): return is_social_post(url,'tiktok.com')
         if host.endswith('discord.com'): return host=='support.discord.com' or u.path.startswith('/safety')
-        return bool(u.path and u.path!='/')
+        return bool(u.path and u.path!='/') or official_service_root(u)
     except ValueError: return False
 
 
@@ -255,5 +259,5 @@ def report_destination(url, blocked=()):
         if u.scheme!='https' or u.username or u.password or u.port not in (None,443): return False
         if not DOMAIN.fullmatch(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')): return False
         if any(host==x or host.endswith('.'+x) or x.endswith('.'+host) for x in blocked): return False
-        return bool(u.path and u.path!='/')
+        return bool(u.path and u.path!='/') or official_service_root(u)
     except (ValueError,TypeError): return False

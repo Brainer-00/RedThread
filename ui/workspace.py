@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 import streamlit as st
 import time
 from datetime import datetime, timezone
-from knowledge import N, RULES, build, infer, demo, explain
+from knowledge import N, RULES, build, infer, demo, explain, add_verification_context
 from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS
 from case_context import topics, TOPIC_TERMS
 from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
@@ -144,6 +144,7 @@ def render():
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     verification=[r for r in reports if r.id!=case_id and relevance(case,r)==VERIFICATION and r.id not in ids] if mode=='Investigation' else []
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
+    add_verification_context(base,case_id,verification)
     try:
         graph,derived=infer(base); finding=assessment(graph,case_id)
     except Exception:
@@ -203,11 +204,12 @@ def render():
                 else: st.text(r.id+' · '+r.title)
             st.caption('Additional excerpts and source navigation are available in Sources below.')
     c1,c2,c3,c4=st.columns(4)
-    c1.metric('Included reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
+    c1.metric('Reasoning reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
     with overview:
-        draw(graph,active,case_id,filters,inferred)
-        st.caption('Select a report to inspect its source. Search a node and press Enter. Dotted lines show retrieval; dashed lines show inference. All links reveals extra relationships.')
+        if verification: st.caption(f'{len(verification)} contextual sources shown separately from scam-pattern reasoning.')
+        draw(graph,active+verification,case_id,filters,inferred)
+        st.caption('Select a report to inspect its source. Search a node and press Enter. Dotted lines show retrieval; teal dotted lines show topic verification; dashed lines show inference. All links reveals extra relationships.')
     with activity_tab:
         render_timeline(reports,case_id,ids,rep)
     with st.container():

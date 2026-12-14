@@ -87,6 +87,29 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
         g.add((d, N.reputationProvider, Literal('VirusTotal')))
     return g
 
+def add_verification_context(g, case_id, reports):
+    """Assert provenance-only links for context sources, not scam-pattern evidence.
+
+    Do not mark these sources publicReport or insert their tactics/domains:
+    the existing inference rules must not turn contextual relevance into fraud matches.
+    """
+    case = entity('report', case_id)
+    if (case, RDF.type, N.Report) not in g: return g
+    for report in reports:
+        node = entity('report', report.id)
+        if node == case or (node, RDF.type, N.Report) in g: continue
+        if not report.source.startswith(('https://','http://')): continue
+        g.add((node, RDF.type, N.Report))
+        g.add((node, RDFS.label, Literal(report.id + ' · ' + report.title)))
+        g.add((node, N.verificationSource, Literal(True)))
+        g.add((case, N.contextVerification, node))
+        if report.published: g.add((node, N.publicationDate, Literal(report.published)))
+        src = entity('source', report.source)
+        g.add((src, RDF.type, N.Source))
+        g.add((src, RDFS.label, Literal(urlparse(report.source).hostname or 'Public source')))
+        g.add((node, N.reportedBy, src))
+    return g
+
 # Rules are declarative graph patterns; variables are bound by SPARQL joins.
 RULES = {
     'R1 · Shared tactic': '''CONSTRUCT { ?a rt:similarPattern ?b } WHERE {

@@ -125,6 +125,25 @@ def test():
     g,_=infer(build([fine]+selected,case_id='C01'))
     assert assessment(g,'C01')['public_matches']==0
     assert assessment(g,'C01')['status']=='Unresolved'
+    # Context sources must be visible/exportable without contributing scam-pattern facts.
+    from knowledge import add_verification_context
+    from rdflib import RDF, Literal
+    from sources import source_link, report_destination
+    portal=Report('R04','TRACS','Traffic e-challan verification.','https://tracs.sindhpolice.gov.pk/')
+    base_context=build([fine],case_id='C01')
+    add_verification_context(base_context,'C01',[advisory,portal])
+    context_graph,new_facts=infer(base_context)
+    assert (entity('report','C01'),N.contextVerification,entity('report','R02')) in context_graph
+    assert (entity('report','R04'),RDF.type,N.Report) in context_graph
+    assert (entity('report','R04'),N.publicReport,Literal(True)) not in context_graph
+    assert not list(context_graph.objects(entity('report','R02'),N.usesTactic))
+    assert assessment(context_graph,'C01')['public_matches']==0
+    assert assessment(context_graph,'C01')['status']=='Unresolved'
+    assert not new_facts
+    assert source_link(portal.source) and report_destination(portal.source)
+    assert not source_link(portal.source,{'sindhpolice.gov.pk'})
+    assert not source_link('https://tracs.sindhpolice.gov.pk/?next=example')
+    assert not source_link('https://tracs.sindhpolice.gov.pk.evil.com/')
     from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS
     from knowledge import RULES
     assert set(RULE_NOTATION)=={name.split(' · ')[0] for name in RULES}

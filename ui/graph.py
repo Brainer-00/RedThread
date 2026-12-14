@@ -81,7 +81,8 @@ def draw(g,reports,case_id,filters,show_inferred):
             if not focus and typ not in filters: continue
             if node in allowed: continue
             allowed.add(node); txt=label(g,node)
-            color='#ed7777' if focus else COLORS[typ]
+            contextual=typ=='Report' and (case_node,N.contextVerification,node) in g
+            color='#ed7777' if focus else '#5cbfb1' if contextual else COLORS[typ]
             kind='Case' if focus else typ
             r=report_map.get(str(node)) or source_map.get(str(node))
             url=r.source if r and r.source.startswith('https://') else ''
@@ -106,8 +107,8 @@ def draw(g,reports,case_id,filters,show_inferred):
                             'kind':q.source_kind,'date':q.published,'date_origin':q.date_origin,'direct':source_link(u,blocked),'openable':report_destination(u,blocked),'excerpt':q.text[:1900]})
             name='Your evidence' if focus else (r.title if typ=='Report' and r else txt.removeprefix('www.'))
             if len(name)>29: name=name[:26]+'…'
-            meta[str(node)]={'title':r.title if r and not focus and typ=='Report' else txt,'type':'Submitted case' if focus else typ,
-                'description':r.text[:1900] if r else 'Related source evidence is listed below.',
+            meta[str(node)]={'title':r.title if r and not focus and typ=='Report' else txt,'type':'Submitted case' if focus else 'Topic verification · not a scam match' if contextual else typ,
+                'description':('Contextual source only. Not included in scam-pattern reasoning.\n\n' if contextual else '')+r.text[:1900] if r else 'Related source evidence is listed below.',
                 'source':host,'method':r.method if r else '', 'links':related,
                 'facts':[label(g,o) for p in (N.usesTactic,N.mentionsPlatform,N.mentionsDomain,N.mentionsBrand) for o in g.objects(node,p)],
                 'short':name,'image':image,'fallback':fallback,'color':color}
@@ -120,7 +121,7 @@ def draw(g,reports,case_id,filters,show_inferred):
                          fixed={'x':True,'y':True} if focus else False,physics=False,
                          font={'size':14 if focus else 12,'color':'#e4e7eb' if focus else '#c5ccd6','strokeWidth':4,'strokeColor':'#111419','face':'Arial'})
     asserted={N.usesTactic:'Tactic mentioned',N.mentionsDomain:'Domain mentioned',N.mentionsPlatform:'Platform mentioned',N.mentionsBrand:'Public brand mentioned',
-              N.retrievedReport:'Retrieved for this case (not evidence of association)',N.reportedBy:'Published by',N.checkedDomain:'Reputation lookup',N.independentOf:'Reviewed independence'}
+              N.contextVerification:'Topic verification only (not a scam association)',N.retrievedReport:'Retrieved for this case (not evidence of association)',N.reportedBy:'Published by',N.checkedDomain:'Reputation lookup',N.independentOf:'Reviewed independence'}
     inferred={N.similarPattern:'Shared tactic',N.sharedIndicator:'Shared reviewed indicator',N.possibleAssociation:'Association lead',
               N.publicBrandPattern:'Same public brand and tactic',N.publicPatternMatch:'Public pattern match',N.publicDomainMatch:'Public domain mention'}
     for mapping,derived in [(asserted,False),(inferred,True)]:
@@ -129,13 +130,14 @@ def draw(g,reports,case_id,filters,show_inferred):
             for x,y in g.subject_objects(p):
                 if x not in allowed or y not in allowed: continue
                 strong=p==N.possibleAssociation
-                retrieval=p==N.retrievedReport
+                context=p==N.contextVerification
+                retrieval=p==N.retrievedReport or context
                 # Keep the original edges available, but hide non-case similarity links initially.
                 secondary=(derived and not strong and (case_node not in (x,y) or p==N.similarPattern or (p==N.publicPatternMatch and (x,N.publicBrandPattern,y) in g))) or (not derived and not retrieval and case_node not in (x,y) and p not in (N.reportedBy,N.checkedDomain))
                 net.add_edge(str(x),str(y),title=desc,dashes=[2,5] if retrieval else derived,
-                    color={'color':'#ed7777' if strong else '#879bb5' if derived else '#343e4c' if retrieval else '#5a6878',
-                           'highlight':'#e6b6b6','hover':'#c4cfdd','opacity':.78 if strong else .48},
-                    width=2.2 if strong else 1.1,arrows={'to':{'enabled':False}},
+                    color={'color':'#ed7777' if strong else '#879bb5' if derived else '#5cbfb1' if context else '#343e4c' if retrieval else '#5a6878',
+                           'highlight':'#e6b6b6','hover':'#c4cfdd','opacity':.88 if context else .78 if strong else .48},
+                    width=2 if context else 2.2 if strong else 1.1,arrows={'to':{'enabled':False}},
                     hidden=secondary,secondary=secondary,derived=derived,
                     smooth={'enabled':False})
     net.set_options(json.dumps({'nodes':{'shapeProperties':{'useBorderWithImage':True}},
