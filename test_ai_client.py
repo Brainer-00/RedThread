@@ -42,6 +42,10 @@ def test():
     else: raise AssertionError('Identity boilerplate must be rejected')
     result=validate_answer([{'summary':'**The message contains a suspicious giveaway claim.**','sources':['R01','R99'],'steps':['Do not pay.']}],{'R01'})
     assert '**' not in result['summary'] and result['sources']==['R01']
+    long_step='Verify the offer independently. '*12
+    result=validate_answer([{'summary':'The message contains a suspicious giveaway claim.','steps':[long_step]}],set())
+    assert len(result['steps'][0])<=280 and result['steps'][0].endswith('…')
+    assert (result['steps'][0][:-1]+' ') in long_step
     print('PASS: transport, fallback, refusal handling, image evidence and structured answer.')
 
 if __name__=='__main__': test()
