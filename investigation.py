@@ -9,7 +9,7 @@ from sources import search, extract_ai, extract_local, read_public_source, sourc
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
 from knowledge import build, infer
-from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic, retry_queries, verification_targets
+from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic, retry_queries, verification_targets, public_anchors, official_context
 import json
 
 PUBLIC_TOPICS = {
@@ -74,11 +74,12 @@ def research_queries(case, domain, community, plan=None):
     terms=[PUBLIC_TOPICS[k] for k in chosen]
     context=topics(case.text)
     location=places(case.text)
-    if not terms and not names and not domain and not context:
+    anchors=public_anchors(case.text)
+    if not terms and not names and not domain and not context and len(anchors)<2:
         observed=set(case.platforms)|set(local.platforms)
         platform=next((p for p in ('Discord','WhatsApp','Instagram','Facebook','Telegram','Reddit','YouTube','Email','SMS') if p in observed),None)
         return [(platform+' suspicious messages scam warning official safety',False)] if platform else []
-    topic=' '.join(location[:2]+names[:2]+[TOPIC_TERMS[k] for k in context[:1]]+terms[:2]) or 'reported scam complaints'
+    topic=' '.join(location[:2]+names[:2]+[TOPIC_TERMS[k] for k in context[:1]]+(anchors[:3] if not context and len(anchors)>=2 else [])+terms[:2]) or 'reported scam complaints'
     if names==['MrBeast'] and 'giveaway' in candidates:
         topic='MrBeast fake giveaway impersonation'+(' crypto casino' if 'crypto_casino' in candidates else '')
     result=[(topic+' security warning',False)]
@@ -90,6 +91,9 @@ def research_queries(case, domain, community, plan=None):
         if set(location)&{'Karachi','Sindh'}:
             result.insert(0,('Karachi e-challan SMS payment advisory site:karachipolice.gov.pk',False))
             result.insert(1,('Sindh e-challan official verification SMS site:sindhpolice.gov.pk',False))
+    if 'benefit_notice' in context:
+        result.insert(0,('Pakistan BISP 8171 payment fee fraud advisory site:bisp.gov.pk',False))
+        result.insert(1,('Pakistan BISP 8171 fake payment messages advisory',False))
     if domain: result.insert(0,('"'+domain+'" scam reviews complaints',False))
     if community:
         observed=set(case.platforms)|set(local.platforms)
@@ -123,7 +127,7 @@ def relevance(case,report):
     """Separate contextual research from evidence of a matching scam pattern."""
     case_domains={d.removeprefix('www.') for d in case.domains}-GENERIC_DOMAINS
     report_domains={d.removeprefix('www.') for d in report.domains}
-    if 'traffic_fine' in topics(case.text) and report_context(case,report) and official_traffic(report.source): return VERIFICATION
+    if report_context(case,report) and official_context(report.source): return VERIFICATION
     if case_domains&report_domains: return 'Shared website'
     common=set(case.campaigns)&set(report.campaigns)
     shared=set(case.tactics)&set(report.tactics)
@@ -132,11 +136,12 @@ def relevance(case,report):
     context=report_context(case,report)
     # The same channel (e.g. SMS), or generic payment/credential words, cannot bridge unrelated subjects.
     if expected and not context: return BACKGROUND
+    if context and not expected: return VERIFICATION
     if common and shared&diagnostic: return 'Same brand + warning signs'
     if context and shared&diagnostic: return 'Similar warning signs'
     # For cases outside the predefined context vocabulary, require a specific shared brand
     # or a specific tactic, rather than generic payment/credential words alone.
-    if not expected and shared&{'giveaway','crypto_casino','task_deposit','fake_job','fake_delivery','investment','account_compromise','download_request'}:
+    if not expected and not public_anchors(case.text) and shared&{'giveaway','crypto_casino','task_deposit','fake_job','fake_delivery','investment','account_compromise','download_request'}:
         return 'Similar warning signs'
     if context: return VERIFICATION
     return BACKGROUND
@@ -228,7 +233,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 seen.add(row.source)
                 records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
         # If the initial search missed the subject or locality, retry with shorter queries.
-        if topics(case.text) and not any(report_context(case,r) for r in records):
+        if (topics(case.text) or len(public_anchors(case.text))>=2) and not any(report_context(case,r) for r in records):
             emit('No contextual sources yet · refining search',stage='search')
             for query,reddit in retry_queries(case):
                 if query in queries: continue
@@ -262,7 +267,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             host=(urlsplit(row.source).hostname or '').removeprefix('www.')
             host_counts[host]=host_counts.get(host,0)+1
             row._rank=host_counts[host]
-        records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) else False,r._rank))[:14]
+        records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) or len(public_anchors(case.text))>=2 else False,r._rank))[:14]
         # Bounded metadata recovery: public publication pages and individual indexed posts.
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
@@ -305,7 +310,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     warnings.append('Some public excerpts could not be analyzed by either AI route; keyword extraction used for those excerpts.')
                     records[i:i+3]=[extract_local(r) for r in batch]
         else: records=[extract_local(r) for r in records]
-        if topics(case.text) and not any(report_context(case,r) or reasoning_match(case,r) for r in records):
+        if (topics(case.text) or len(public_anchors(case.text))>=2) and not any(report_context(case,r) or reasoning_match(case,r) for r in records):
             warnings.append('No subject-specific public evidence was recovered after refined research. Background sources are not verification; use an independently located official channel.')
     if domain and not vt_key:
         warnings.append('Domain reputation unavailable: VirusTotal is not configured.')

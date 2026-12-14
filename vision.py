@@ -74,7 +74,10 @@ def read_screenshots(images,key,model,fallback=None,notify=None):
                                 notify=notify,json_output=True,validate=validate_vision)
         except (ValueError,KeyError,IndexError,TypeError,OSError): pass
     if vision:
-        # Independent literal OCR can preserve words that a model overlooked.
+        # Keep independent literal OCR if it adds readable evidence omitted by vision.
+        ocr=local_ocr(prepared)
+        if ocr and ocr.casefold() not in vision.casefold():
+            return ('Vision observations:\n'+vision+'\n\nLocal text recognition (verify against screenshot):\n'+ocr)[:10000]
         return ('Vision observations:\n'+vision)[:10000]
     ocr=local_ocr(prepared)
     if ocr:

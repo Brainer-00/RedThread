@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain, add_verification_context
 from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS
-from case_context import topics, TOPIC_TERMS
+from case_context import topics, TOPIC_TERMS, public_anchors
 from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
 from ui.graph import draw, label, COLORS
 from ai_client import check_connection
@@ -160,6 +160,7 @@ def render():
     if mode=='Investigation':
         subjects=[TOPIC_TERMS[t] for t in topics(case.text)]
         if subjects: st.caption('Research context: '+ ' · '.join(subjects))
+        elif len(public_anchors(case.text))>=2: st.caption('Exploratory research context: '+' · '.join(public_anchors(case.text)[:4])+' (not a known scam classification)')
         if not default_ids and verification: st.caption('Topic verification sources were found, but no matching scam pattern is established by them.')
         if not ids and not verification and len(reports)>1: st.caption('Only background sources were recovered; they do not verify the submitted scenario.')
     st.markdown('**'+finding['status']+'**')

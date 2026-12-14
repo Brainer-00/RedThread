@@ -139,3 +139,7 @@ The [release checks](https://github.com/Brainer-00/RedThread/actions/workflows/r
 [RDFLib](https://github.com/RDFLib/rdflib) · [Pyvis](https://github.com/WestHealth/pyvis) · [Streamlit](https://docs.streamlit.io/) · [Altair](https://altair-viz.github.io/) · [Tesseract](https://github.com/tesseract-ocr/tesseract) · [Firecrawl](https://docs.firecrawl.dev/features/search) · [APINex](https://apinex.bond/developers/models/chat) · [VirusTotal](https://docs.virustotal.com/reference/domain-info)
 
 Repository branding is maintained in `docs/` and `ui/assets/`, including the reusable [social preview artwork](docs/social-preview.svg).
+
+
+### Scenario regression coverage
+The automated scenario suite covers Pakistani benefit, SIM and identity notices; task scams, unexpected packages and QR-code lures, rentals, invoices, romance, event tickets, recovery offers, and ordinary notification cases. Unfamiliar subjects can use bounded non-identifying public research concepts; these exploratory matches are verification context, not new inference rules. The suite also generates a screenshot and runs real local OCR with mocked research providers to test image-only intake. Live provider coverage remains variable.
