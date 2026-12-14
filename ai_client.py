@@ -82,7 +82,7 @@ def validate_answer(value,allowed):
     if not cited<=allowed: raise ValueError('Assessment contains an unsupported source reference.')
     refs=list(dict.fromkeys([x for x in refs if isinstance(x,str) and x in allowed]+sorted(cited)))
     return {'summary':summary[:850],'signals':signals,'steps':steps,
-            'unknown':unknown[:450],'sources':list(dict.fromkeys(x for x in refs if isinstance(x,str) and x in allowed))}
+            'unknown':unknown[:450],'sources':refs}
 
 def interpretation(key,model,case,finding,reports,fallback=None,verification_ids=()):
     payload={'case':case.text[:7000],'rule_assessment':finding,

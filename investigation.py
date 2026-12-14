@@ -4,12 +4,11 @@ from urllib.parse import urlsplit, quote
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
-from knowledge import Report, DOMAIN, N, entity
+from knowledge import Report, N, entity, build, infer, GENERIC_DOMAINS, is_generic_domain
 from sources import search, extract_ai, extract_local, read_public_source, source_link, domain_candidate, campaign_names
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
-from knowledge import build, infer, GENERIC_DOMAINS, is_generic_domain
-from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic, retry_queries, verification_targets, public_anchors, official_context
+from case_context import topics, places, TOPIC_TERMS, report_context, retry_queries, verification_targets, public_anchors, official_context
 import json
 
 PUBLIC_TOPICS = {
@@ -97,7 +96,6 @@ def research_queries(case, domain, community, plan=None):
     if community:
         observed=set(case.platforms)|set(local.platforms)
         suggested=[x for x in (plan or {}).get('platforms',[]) if isinstance(x,str) and x in SOCIAL_SITES]
-        # Always check major publicly indexed social surfaces; prioritize observed platforms.
         platforms=list(dict.fromkeys([x for x in SOCIAL_SITES if x in observed]+suggested+['Reddit','Facebook','Instagram','YouTube','X']))
         if 'Discord' in observed: result.append((topic+' Discord compromised accounts',False))
         for platform in platforms[:5]:
@@ -126,20 +124,18 @@ def relevance(case,report):
     """Separate contextual research from evidence of a matching scam pattern."""
     case_domains={d.removeprefix('www.') for d in case.domains if not is_generic_domain(d)}
     report_domains={d.removeprefix('www.') for d in report.domains}
-    if report_context(case,report) and official_context(report.source): return VERIFICATION
+    context=report_context(case,report)
+    if context and official_context(report.source): return VERIFICATION
     if case_domains&report_domains: return 'Shared website'
     common=set(case.campaigns)&set(report.campaigns)
     shared=set(case.tactics)&set(report.tactics)
     diagnostic={'giveaway','crypto_casino','task_deposit','advance_fee','credential_request','fake_job','fake_delivery','download_request','investment','account_compromise'}
     expected=set(topics(case.text))
-    context=report_context(case,report)
     # The same channel (e.g. SMS), or generic payment/credential words, cannot bridge unrelated subjects.
     if expected and not context: return BACKGROUND
     if context and not expected: return VERIFICATION
     if common and shared&diagnostic: return 'Same brand + warning signs'
     if context and shared&diagnostic: return 'Similar warning signs'
-    # For cases outside the predefined context vocabulary, require a specific shared brand
-    # or a specific tactic, rather than generic payment/credential words alone.
     if not expected and not public_anchors(case.text) and shared&{'giveaway','crypto_casino','task_deposit','fake_job','fake_delivery','investment','account_compromise','download_request'}:
         return 'Similar warning signs'
     if context: return VERIFICATION
@@ -176,7 +172,6 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
     if gem_key:
         try:
             case=extract_ai([Report(case.id,case.title,case.text,source_kind=case.source_kind)],gem_key,model,fallback=secondary,notify=notify)[0]
-            # Preserve literal clues even if an AI returns an empty or partial extraction.
             extract_local(case, preserve_method=True)
             if domain: case.domains[domain]=domain
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
@@ -204,7 +199,6 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         if not planned:
             warnings.append('No specific searchable clues were identified. Add the message text or website.')
             emit('No usable search clues',stage='search')
-        # Up to three provider calls at once; still display actual discovered sources.
         with ThreadPoolExecutor(max_workers=3) as pool:
             def execute(query,reddit):
                 emit('Searching '+query,stage='search')
@@ -231,7 +225,6 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 if row.source in seen: continue
                 seen.add(row.source)
                 records.append(replace(row,id='R'+str(len(records)+1).zfill(2)))
-        # If the initial search missed the subject or locality, retry with shorter queries.
         if (topics(case.text) or len(public_anchors(case.text))>=2) and not any(report_context(case,r) for r in records):
             emit('No contextual sources yet · refining search',stage='search')
             for query,reddit in retry_queries(case):
@@ -244,8 +237,6 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                         emit('Found '+(urlsplit(row.source).hostname or 'public source'),row,stage='search')
                 except (requests.RequestException,ValueError,KeyError,TypeError):
                     warnings.append('A refined public search failed; available sources retained.')
-        # Recover public verification material directly from known reference destinations
-        # if search missed the subject. No static excerpts or invented evidence enter the case.
         blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)
         if not any(report_context(case,r) for r in records):
@@ -260,14 +251,12 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 seen.add(url); records.append(candidate)
                 emit('Found '+(urlsplit(url).hostname or 'public source'),candidate,stage='search')
                 if sum(report_context(case,r) for r in records)>=2: break
-        # Preserve diversity, with one result per host before taking further results.
         host_counts={}
         for row in records:
             host=(urlsplit(row.source).hostname or '').removeprefix('www.')
             host_counts[host]=host_counts.get(host,0)+1
             row._rank=host_counts[host]
         records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) or len(public_anchors(case.text))>=2 else False,r._rank))[:14]
-        # Bounded metadata recovery: public publication pages and individual indexed posts.
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)
@@ -293,7 +282,6 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             list(pool.map(read_one,articles+social))
         if records and gem_key:
             emit('Comparing public excerpts with the submitted case',stage='analysis')
-            # Small batches avoid the previous single long request. Prefer GLM for text.
             preferred=secondary or primary
             backup=primary if secondary else None
             failures=0

@@ -89,17 +89,15 @@ def normalize_domains(r):
             del r.domains[name]
     return r
 
-# Topic-specific labels require corroborating vocabulary in the quoted evidence.
-# An exact quote can still be semantically misclassified by a model.
 SPECIFIC_TACTICS={
     'fake_delivery':'parcel_delivery','fake_job':'recruitment',
     'giveaway':'giveaway','crypto_casino':'giveaway','investment':'investment',
     'task_deposit':'recruitment'
 }
 def tactic_supported(name,evidence):
-    if name=='credential_request': return bool(re.search(PATTERNS[name],evidence,re.I))
+    if name in ('credential_request','crypto_casino','task_deposit'):
+        return bool(re.search(PATTERNS[name],evidence,re.I))
     if name not in SPECIFIC_TACTICS: return True
-    if name in ('crypto_casino','task_deposit'): return bool(re.search(PATTERNS[name],evidence,re.I))
     return bool(re.search(PATTERNS[name],evidence,re.I) or SPECIFIC_TACTICS[name] in topics(evidence))
 
 def extract_local(r,preserve_method=False):
@@ -112,7 +110,7 @@ def extract_local(r,preserve_method=False):
     for label, pattern in PATTERNS.items():
         for m in re.finditer(pattern, r.text, re.I):
             if label=='credential_request' and protective(m): continue
-            if tactic_supported(label,m.group()): r.tactics.setdefault(label,m.group()); break
+            r.tactics.setdefault(label,m.group()); break
     if 'credential_request' in r.tactics:
         evidence=r.tactics['credential_request']
         matches=list(re.finditer(re.escape(evidence),r.text))
@@ -143,14 +141,13 @@ def search(query, api_key, reddit=False, limit=8):
     site=re.search(r'\bsite:([a-z0-9.-]+)',q,re.I)
     scope=site.group(1).lower() if site else ''
     headers = {'Authorization': 'Bearer ' + api_key} if api_key else {}
-    # Search snippets only: avoids scraping private content, keeps payload and costs small.
     response = requests.post('https://api.firecrawl.dev/v2/search', headers=headers,
         json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}] if scope else [{'type':'web'},{'type':'news'}]}, timeout=(10,75))
     response.raise_for_status(); payload = response.json()
-    if not payload.get('success'): raise ValueError('Search provider returned an error.')
+    if not isinstance(payload,dict) or not payload.get('success'): raise ValueError('Search provider returned an error.')
     data=payload.get('data')
     if not isinstance(data,dict): raise ValueError('Invalid search provider response.')
-    results = [row for key in ('news','web') for row in (data.get(key) or []) if isinstance(row,dict)]
+    results = [row for key in ('news','web') if isinstance(data.get(key),list) for row in data[key] if isinstance(row,dict)]
     reports=[]; seen=set()
     for row in results:
         url = row.get('url',''); title = str(row.get('title') or 'Untitled report')[:180]
@@ -212,8 +209,6 @@ def source_link(url, blocked=()):
     if not report_destination(url,blocked): return False
     try:
         u=urlsplit(url); host=(u.hostname or '').lower().rstrip('.')
-        if u.scheme!='https' or u.username or u.password or u.port not in (None,443): return False
-        if any(host==x or host.endswith('.'+x) for x in blocked): return False
         if not any(host==x or host.endswith('.'+x) for x in PUBLIC_HOSTS): return False
         if host=='reddit.com' or host.endswith('.reddit.com'):
             return '/comments/' in u.path
@@ -225,8 +220,8 @@ def source_link(url, blocked=()):
         if host=='youtube.com' or host.endswith('.youtube.com'): return u.path.startswith(('/watch','/shorts/'))
         if host=='tiktok.com' or host.endswith('.tiktok.com'): return is_social_post(url,'tiktok.com')
         if host.endswith('discord.com'): return host=='support.discord.com' or u.path.startswith('/safety')
-        return bool(u.path and u.path!='/') or official_service_root(u)
-    except ValueError: return False
+        return True
+    except (ValueError,TypeError): return False
 
 
 def read_public_source(report, api_key, blocked=()):
@@ -238,9 +233,11 @@ def read_public_source(report, api_key, blocked=()):
         timeout=(10,65))
     response.raise_for_status()
     payload=response.json()
-    if not payload.get('success'): return report
-    data=payload.get('data',{})
-    metadata=data.get('metadata') or {}
+    if not isinstance(payload,dict) or not payload.get('success'): return report
+    data=payload.get('data')
+    if not isinstance(data,dict): return report
+    metadata=data.get('metadata')
+    if not isinstance(metadata,dict): metadata={}
     final_url=metadata.get('sourceURL') or metadata.get('url') or report.source
     if not source_link(final_url,blocked): return report
     text=data.get('markdown') or ''
@@ -248,8 +245,7 @@ def read_public_source(report, api_key, blocked=()):
     published,date_origin=article_date(metadata,text)
     if published:
         report.published=published; report.date_origin=date_origin
-    if not isinstance(text,str) or not text.strip(): return report
-    # Use literal passages, not model-written summaries; bounded source text keeps extraction fast.
+    if not text.strip(): return report
     text=re.sub(r'!\[[^\]]*\]\([^)\n]+\)','',text)
     text=re.sub(r'\[([^\]\n]+)\]\([^)\n]+\)',r'\1',text)
     passages=[p.strip() for p in re.split(r'\n\s*\n',text) if len(p.strip())>=55]

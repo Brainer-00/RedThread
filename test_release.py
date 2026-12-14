@@ -68,6 +68,16 @@ def test():
     with patch('sources.requests.post') as post:
         post.return_value.json.return_value={'success':True,'data':{'news':None,'web':[{'url':'https://[bad','title':'bad','description':'bad'}, {'url':'https://www.ftc.gov/article','title':'Valid','description':'Public warning'}]}}
         assert len(search('test','mock'))==1
+    from sources import source_link, read_public_source
+    assert not source_link('https://www.ftc.gov/article',{'ftc.gov'})
+    assert source_link('https://www.ftc.gov/article')
+    assert not source_link('https://www.ftc.gov/')
+    with patch('sources.requests.post') as post:
+        post.return_value.json.return_value={'success':True,'data':{'news':123,'web':[{'url':'https://www.ftc.gov/article','description':'Valid excerpt'}]}}
+        assert len(search('test','mock'))==1
+        post.return_value.json.return_value={'success':True,'data':None}
+        source=Report('R09','Existing','Retained excerpt','https://www.ftc.gov/article')
+        assert read_public_source(source,'mock').text=='Retained excerpt'
     print('PASS: input click, empty validation, public access, UI rendering, analytics, RDF round-trip, generic indicators, shared publisher and provider resilience.')
 
 if __name__=='__main__':test()

@@ -64,17 +64,13 @@ PLACES=('Karachi','Sindh','Lahore','Punjab','Islamabad','Rawalpindi','Peshawar',
 OFFICIAL_TRAFFIC={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk'}
 def topics(text):
     found=[name for name,pattern in TOPIC_PATTERNS.items() if re.search(pattern,text,re.I)]
-    # "Challan" is a common standalone term in Pakistan. Resolve it using the
-    # surrounding notice/payment context rather than requiring "traffic" or "e-".
     if 'traffic_fine' not in found and not re.search(r'\b(?:university|college|tuition|admission|school|exam)\b',text,re.I) and re.search(r'\bchal{1,2}[ae]n(?:s)?\b',text,re.I):
         if not set(found)&{'tax_notice','utility_bill'} and (
             re.search(r'\b(?:traffic|vehicle|car|bike|driv\w*|fine|violation|police|sms|ticket|payment|pay|alert|received|register\w*)\b',text,re.I)
             or set(places(text))&{'Karachi','Sindh','Lahore','Punjab','Islamabad','Rawalpindi','Peshawar','Quetta','Pakistan'}):
             found.insert(0,'traffic_fine')
-    # Payment providers mentioned in a traffic/utility/tax notice do not change the subject.
     if any(name in found for name in ('traffic_fine','utility_bill','tax_notice')):
         found=[name for name in found if name not in ('banking',)]
-    # Specific subjects take precedence over secondary payment/platform clues.
     for primary, secondary in (
         ('benefit_notice',('banking','government_benefit')), ('task_work',('recruitment','banking','investment')),
         ('unordered_package',('parcel_delivery','qr_payment')), ('identity_notice',('banking','identity_document')),
@@ -114,8 +110,7 @@ def report_context(case,report):
     return True
 
 
-# Public reference destinations independently identified on recognized publishers.
-# These are fallback fetch targets only, not stored articles or pre-written verdicts.
+# Fallback fetch targets, not stored evidence.
 KARACHI_TRAFFIC_REFERENCES=(
     ('Karachi Police e-challan fraud advisory','https://karachipolice.gov.pk/public-announcement/beware-of-fraud-e-challan-messages/'),
     ('Geo News — Karachi traffic police warning','https://www.geo.tv/latest/626089-karachi-traffic-police-warn-citizens-of-fake-e-challan-sms-scam'),
@@ -140,8 +135,7 @@ def retry_queries(case):
     return [(' '.join(x for x in (location,TOPIC_TERMS[known[0]],'official advisory') if x),False)]
 
 
-# Bounded, non-identifying concepts for unfamiliar inputs. Never forward names,
-# raw sentences, account identifiers, URLs or model-generated arbitrary queries.
+# Non-identifying concepts for unfamiliar inputs.
 SPECIFIC_CONTEXT={'government_benefit','identity_document','benefit_notice','task_work','unordered_package','tech_support','rental','romance','invoice','sim_security','ticket_resale','identity_notice','account_recovery'}
 ANCHORS={
     'escrow':r'\bescrow\b','overpayment':r'\boverpay(?:ment|s|ing)?\b',

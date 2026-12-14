@@ -32,7 +32,6 @@ def prepare_images(images):
                 scale=min(2.0, max(1.0,1400/max(image.size)))
                 if scale>1: image=image.resize(tuple(round(n*scale) for n in image.size),Image.Resampling.LANCZOS)
                 image.thumbnail((2400,2400),Image.Resampling.LANCZOS)
-                # JPEG is widely supported by OpenAI-compatible vision gateways.
                 buffer=io.BytesIO(); image.save(buffer,format='JPEG',quality=95)
                 prepared.append((image,buffer.getvalue()))
         except (OSError,Image.DecompressionBombError) as exc:
@@ -43,7 +42,6 @@ def local_ocr(prepared):
     if not shutil.which('tesseract'): return ''
     passages=[]
     for image,_ in prepared:
-        # Sparse-text layout works well for chat screenshots and promotional posters.
         gray=ImageOps.autocontrast(ImageOps.grayscale(image))
         buf=io.BytesIO(); gray.save(buf,format='PNG')
         try:
@@ -57,7 +55,6 @@ def local_ocr(prepared):
 def read_screenshots(images,key,model,fallback=None,notify=None):
     prepared=prepare_images(images)
     if notify: notify('Reading visible screenshot text')
-    ocr=''
     vision=''
     if key:
         instruction=('Read the actual attached screenshots. Return exactly one JSON array containing one object with '
@@ -73,13 +70,11 @@ def read_screenshots(images,key,model,fallback=None,notify=None):
             vision,_=routed_chat(key,model,instruction,parts,max_tokens=1600,fallback=fallback,
                                 notify=notify,json_output=True,validate=validate_vision)
         except (ValueError,KeyError,IndexError,TypeError,OSError): pass
+    ocr=local_ocr(prepared)
     if vision:
-        # Keep independent literal OCR if it adds readable evidence omitted by vision.
-        ocr=local_ocr(prepared)
         if ocr and ocr.casefold() not in vision.casefold():
             return ('Vision observations:\n'+vision+'\n\nLocal text recognition (verify against screenshot):\n'+ocr)[:10000]
         return ('Vision observations:\n'+vision)[:10000]
-    ocr=local_ocr(prepared)
     if ocr:
         if notify: notify('Vision route unavailable · using local screenshot text')
         return 'Local text recognition:\n'+ocr
