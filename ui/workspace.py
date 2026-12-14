@@ -7,7 +7,7 @@ import streamlit as st
 import time
 from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain, add_verification_context
-from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS
+from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS, is_generic_domain
 from case_context import topics, TOPIC_TERMS, public_anchors
 from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
 from ui.graph import draw, label, COLORS
@@ -63,10 +63,17 @@ def intake(fire,gem,model,vt,second,second_model):
         domain=st.text_input('Website to investigate (optional)',placeholder='example.com',help='A public business website, not a private account or private URL.')
         if gem:
             st.caption('Investigate sends the submitted text and attachments to APINex for AI analysis. Redact private names, faces, contact details, account numbers and verification codes first. Firecrawl searches public sources; a single public website identified in the evidence may also be checked with VirusTotal.')
-        enabled=bool(story.strip() or domain.strip() or images)
-        clicked=st.button('Investigate',type='primary',use_container_width=True,disabled=not enabled)
+        # Always actionable: Streamlit text widgets commit on blur, not every keystroke.
+        # Clicking submits the pending widget values; validate before any provider work.
+        clicked=st.button('Investigate',type='primary',use_container_width=True,key='investigate')
     activity=None
     if clicked:
+        if not (story.strip() or domain.strip() or images):
+            st.warning('Describe the incident, attach a screenshot, or supply a public website.')
+            return st.session_state.get('result'),None
+        if len(images)>3 or any(im.size>3*1024*1024 for im in images):
+            st.warning('Upload up to three images, each no larger than 3 MB.')
+            return st.session_state.get('result'),None
         if not authorized() and time.monotonic()-st.session_state.get('_last_investigation',-1e9)<20:
             st.info('Please wait a moment before starting another investigation.')
             return st.session_state.get('result'),None
@@ -79,7 +86,6 @@ def intake(fire,gem,model,vt,second,second_model):
         activity=None
         try:
             activity=InvestigationActivity()
-            if len(images)>3 or any(im.size>3*1024*1024 for im in images): raise ValueError('Upload up to three images, each no larger than 3 MB.')
             payload=[(im.type,im.getvalue()) for im in images]
             result=run_investigation(full_investigation,(story,domain,fire,gem,model,
                             vt,second,second_model,payload),activity)
@@ -136,7 +142,7 @@ def render():
         ids=[x for x in other if (x in default_ids and x not in excluded) or x in added]
         st.caption(f'{len(ids)} reports selected for reasoning.')
         active=[r for r in reports if r.id==case_id or r.id in ids]
-        domains=sorted({d for r in active for d in r.domains})
+        domains=sorted({d for r in active for d in r.domains if not is_generic_domain(d)})
         reviewed=st.multiselect('Confirm case-specific domains',domains,default=['work-offer.example'] if mode=='Example case' and 'work-offer.example' in domains else [],key=key+'domains'+','.join(ids),help='Review original excerpts. Generic platform names and unrelated mentions do not count.')
         pairs=list(combinations([r.id for r in active],2))
         independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs'+','.join(ids),format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
@@ -185,7 +191,7 @@ def render():
                 for sid in note['sources']:
                     if sid in refs:
                         r=refs[sid]
-                        blocked={d for d in case.domains if d.removeprefix('www.') not in GENERIC_DOMAINS}
+                        blocked={d for d in case.domains if not is_generic_domain(d)}
                         if rep: blocked.add(rep['domain'])
                         if source_link(r.source,blocked): st.link_button(sid+' · '+r.title[:95],r.source)
                         else: st.text(sid+' · '+r.title)
@@ -246,7 +252,7 @@ def render():
                 if r.id!=case_id: st.caption('Source reference: '+r.id)
                 st.caption(r.method+' · '+r.source_kind)
                 if r.source.startswith(('https://','http://')):
-                    blocked=next((set(x.domains) for x in reports if x.id==case_id),set())-{'discord.com','reddit.com','instagram.com','facebook.com','whatsapp.com','youtube.com'}
+                    blocked={d for d in case.domains if not is_generic_domain(d)}
                     if rep: blocked.add(rep['domain'])
                     show_source(r,blocked)
                 else: st.text(r.text)

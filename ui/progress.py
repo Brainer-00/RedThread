@@ -22,6 +22,8 @@ PUBLISHERS = {
     'bleepingcomputer.com':'BleepingComputer', 'thehackernews.com':'The Hacker News',
     'facebook.com':'Facebook','instagram.com':'Instagram','youtube.com':'YouTube','x.com':'X','tiktok.com':'TikTok','fbi.gov':'FBI','consumerfinance.gov':'CFPB','occ.gov':'OCC','ic3.gov':'IC3','ladbible.com':'LADbible', 'malwarebytes.com':'Malwarebytes',
     'microsoft.com':'Microsoft', 'scamwatch.gov.au':'Scamwatch',
+    'bisp.gov.pk':'BISP','nadra.gov.pk':'NADRA','pta.gov.pk':'PTA','sbp.org.pk':'State Bank of Pakistan',
+    'karachipolice.gov.pk':'Karachi Police','sindhpolice.gov.pk':'Sindh Police','uspis.gov':'US Postal Inspection Service','mcafee.com':'McAfee',
 }
 CHECK='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="m6.5 10 2.3 2.3 4.7-5"/></svg>'
 PENDING='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/></svg>'

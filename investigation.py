@@ -8,7 +8,7 @@ from knowledge import Report, DOMAIN, N, entity
 from sources import search, extract_ai, extract_local, read_public_source, source_link, domain_candidate, campaign_names
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
-from knowledge import build, infer
+from knowledge import build, infer, GENERIC_DOMAINS, is_generic_domain
 from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic, retry_queries, verification_targets, public_anchors, official_context
 import json
 
@@ -24,7 +24,6 @@ PUBLIC_TOPICS = {
     'crypto_casino':'crypto casino fake promotion', 'account_compromise':'compromised social accounts scam messages',
     'celebrity_claim':'celebrity impersonation', 'task_deposit':'online task deposit scam', 'download_request':'malicious download scam',
 }
-GENERIC_DOMAINS = {'whatsapp.com','facebook.com','instagram.com','reddit.com','telegram.org','t.me','google.com','gmail.com','youtube.com','microsoft.com','apple.com','x.com','twitter.com','discord.com','discord.gg','tiktok.com'}
 
 def public_domain(value):
     if not value.strip(): return ''
@@ -34,7 +33,7 @@ def public_domain(value):
         host=(u.hostname or '').lower().rstrip('.')
         if u.scheme not in ('http','https') or u.username or u.password or u.port is not None:
             raise ValueError()
-        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')) or host.removeprefix('www.') in GENERIC_DOMAINS:
+        if not domain_candidate(host) or host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')) or is_generic_domain(host):
             raise ValueError()
     except ValueError:
         raise ValueError('Enter a specific public website domain, not a social platform or private address.') from None
@@ -125,7 +124,7 @@ BACKGROUND='Background / unmatched'
 VERIFICATION='Topic verification / context only'
 def relevance(case,report):
     """Separate contextual research from evidence of a matching scam pattern."""
-    case_domains={d.removeprefix('www.') for d in case.domains}-GENERIC_DOMAINS
+    case_domains={d.removeprefix('www.') for d in case.domains if not is_generic_domain(d)}
     report_domains={d.removeprefix('www.') for d in report.domains}
     if report_context(case,report) and official_context(report.source): return VERIFICATION
     if case_domains&report_domains: return 'Shared website'
@@ -186,7 +185,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         possible=[]
         for name in case.domains:
             try:
-                if name.removeprefix('www.') not in GENERIC_DOMAINS: possible.append(public_domain(name))
+                if not is_generic_domain(name): possible.append(public_domain(name))
             except ValueError: pass
         if len(set(possible))==1:
             domain=possible[0]
@@ -247,7 +246,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     warnings.append('A refined public search failed; available sources retained.')
         # Recover public verification material directly from known reference destinations
         # if search missed the subject. No static excerpts or invented evidence enter the case.
-        blocked=set(case.domains)-GENERIC_DOMAINS
+        blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)
         if not any(report_context(case,r) for r in records):
             for title,url in verification_targets(case):
@@ -270,7 +269,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
         records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) or len(public_anchors(case.text))>=2 else False,r._rank))[:14]
         # Bounded metadata recovery: public publication pages and individual indexed posts.
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
-        blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
+        blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)
         eligible=[r for r in records if not r.source_kind.startswith('Article passage') and source_link(r.source,blocked)]
         articles=[]; social=[]; read_hosts=set()

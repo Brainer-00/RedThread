@@ -37,6 +37,13 @@ def entity(kind, name):
     return N[f'{kind}/{quote(str(name), safe="")}']
 
 
+GENERIC_DOMAINS = {'whatsapp.com','facebook.com','instagram.com','reddit.com','telegram.org','t.me','google.com','gmail.com','youtube.com','microsoft.com','apple.com','x.com','twitter.com','discord.com','discord.gg','tiktok.com'}
+
+def is_generic_domain(value):
+    host=str(value).lower().rstrip('.').removeprefix('www.')
+    return any(host==d or host.endswith('.'+d) for d in GENERIC_DOMAINS)
+
+
 def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, reputation=None):
     g = Graph(); g.bind('rt', N)
     for cls in ('Report', 'Tactic', 'Domain', 'Platform', 'Evidence', 'Source', 'Campaign'):
@@ -72,6 +79,7 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
                 g.add((entity('report',case_id),N.retrievedReport,entity('report',r.id)))
     # Only human-reviewed, case-specific domains count as stronger evidence.
     for domain in reviewed_domains:
+        if is_generic_domain(domain): continue
         node = entity('domain', domain)
         if (node, RDF.type, N.Domain) in g: g.add((node, N.reviewedIndicator, Literal(True)))
     valid = {r.id for r in reports}

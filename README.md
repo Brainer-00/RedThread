@@ -143,3 +143,6 @@ Repository branding is maintained in `docs/` and `ui/assets/`, including the reu
 
 ### Scenario regression coverage
 The automated scenario suite covers Pakistani benefit, SIM and identity notices; task scams, unexpected packages and QR-code lures, rentals, invoices, romance, event tickets, recovery offers, and ordinary notification cases. Unfamiliar subjects can use bounded non-identifying public research concepts; these exploratory matches are verification context, not new inference rules. The suite also generates a screenshot and runs real local OCR with mocked research providers to test image-only intake. Live provider coverage remains variable.
+
+
+The Investigate action stays enabled while typing or attaching evidence. Empty submissions are validated before calling any provider. The final release suite also verifies analytics aggregation, RDF/Turtle round-trip, public UI submission and shared-publisher inspection.

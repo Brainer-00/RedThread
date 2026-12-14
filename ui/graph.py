@@ -10,7 +10,7 @@ from pyvis.network import Network
 from rdflib import RDF, RDFS, Literal
 from knowledge import N, entity
 from sources import source_link, report_destination
-from investigation import GENERIC_DOMAINS
+from knowledge import is_generic_domain
 from ui.progress import PUBLISHERS
 
 BRANDS={'Discord':('discord','5865F2'),'Reddit':('reddit','FF4500'),'WhatsApp':('whatsapp','25D366'),'Telegram':('telegram','26A5E4'),'Instagram':('instagram','E4405F'),'Facebook':('facebook','0866FF'),'VirusTotal':('virustotal','8A91F5'),'Trustpilot':('trustpilot','00B67A'),'YouTube':('youtube','FF3333'),'X':('x','E2E8F0'),'TikTok':('tiktok','ffffff')}
@@ -67,9 +67,8 @@ def make_network(g,reports,case_id,filters,show_inferred):
     net=Network(height='620px',width='100%',bgcolor='#111419',font_color='#d7dae0',directed=True,cdn_resources='in_line')
     case_node=entity('report',case_id)
     report_map={str(entity('report',r.id)):r for r in reports}
-    source_map={str(entity('source',r.source)):r for r in reports if r.source}
     case=next((r for r in reports if r.id==case_id),None)
-    blocked={d for d in (case.domains if case else ()) if d.removeprefix('www.') not in GENERIC_DOMAINS}
+    blocked={d for d in (case.domains if case else ()) if not is_generic_domain(d)}
     blocked.update(str(g.value(d,RDFS.label)) for d in g.objects(case_node,N.checkedDomain) if g.value(d,RDFS.label))
     meta={}; allowed=set()
     groups={typ:[n for n in sorted(g.subjects(RDF.type,N[typ]),key=str) if n!=case_node] for typ in filters}
@@ -96,8 +95,10 @@ def make_network(g,reports,case_id,filters,show_inferred):
             style=REPORT_STYLES.get(category)
             color='#ed7777' if focus else style[0] if style else COLORS[typ]
             kind='Case' if focus else typ
-            r=report_map.get(str(node)) or source_map.get(str(node))
-            url=r.source if r and r.source.startswith('https://') else ''
+            r=report_map.get(str(node))
+            publisher_reports=[q for q in reports if (entity('report',q.id),N.reportedBy,node) in g] if typ=='Source' else []
+            source_report=r or (publisher_reports[0] if publisher_reports else None)
+            url=source_report.source if source_report and source_report.source.startswith('https://') else ''
             host=urlsplit(url).hostname or ''
             brand=txt if typ=='Platform' else source_brand(host) if typ in ('Report','Source') and not focus else ''
             fallback=icon(kind,color,txt if typ=='Platform' else '')
@@ -120,7 +121,7 @@ def make_network(g,reports,case_id,filters,show_inferred):
             name='Your evidence' if focus else (r.title if typ=='Report' and r else txt.removeprefix('www.'))
             if len(name)>29: name=name[:26]+'…'
             meta[str(node)]={'title':r.title if r and not focus and typ=='Report' else txt,'type':'Submitted case' if focus else style[1] if style else typ,
-                'description':r.text[:1900] if r else 'Related source evidence is listed below.',
+                'description':r.text[:1900] if r else (str(len(publisher_reports))+' report(s) published at this source.' if publisher_reports else 'Related source evidence is listed below.'),
                 'classification':style[2] if style else '', 'category':category,
                 'source':host,'method':r.method if r else '', 'links':related,
                 'facts':[label(g,o) for p in (N.usesTactic,N.mentionsPlatform,N.mentionsDomain,N.mentionsBrand) for o in g.objects(node,p)],
@@ -154,8 +155,8 @@ def make_network(g,reports,case_id,filters,show_inferred):
                     width=2 if context or selected or strong else 1.2,arrows={'to':{'enabled':False}},
                     hidden=secondary,secondary=secondary,derived=derived,physics=not secondary,
                     smooth={'enabled':True,'type':'continuous','roundness':.2})
-    for node in allowed:
-        if node==case_node or (node,RDF.type,N.Report) not in g: continue
+    for node in sorted(allowed,key=str):
+        if case_node not in allowed or node==case_node or (node,RDF.type,N.Report) not in g: continue
         if report_category(g,case_node,node)!='selected' or (case_node,N.retrievedReport,node) in g: continue
         net.add_edge(str(case_node),str(node),title='Selected for reasoning (not proof of fraud)',color={'color':'#ed8b8b','opacity':.85},width=2,arrows={'to':{'enabled':False}},smooth={'enabled':True,'type':'continuous','roundness':.2})
     net.set_options(json.dumps({'nodes':{'shapeProperties':{'useBorderWithImage':True}},

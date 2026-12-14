@@ -148,15 +148,20 @@ def search(query, api_key, reddit=False, limit=8):
         json={'query': q, 'limit': max(1,min(limit,8)), 'sources': [{'type':'web'}] if scope else [{'type':'web'},{'type':'news'}]}, timeout=(10,75))
     response.raise_for_status(); payload = response.json()
     if not payload.get('success'): raise ValueError('Search provider returned an error.')
-    data=payload.get('data',{})
-    results = data.get('news',[])+data.get('web',[])
+    data=payload.get('data')
+    if not isinstance(data,dict): raise ValueError('Invalid search provider response.')
+    results = [row for key in ('news','web') for row in (data.get(key) or []) if isinstance(row,dict)]
     reports=[]; seen=set()
     for row in results:
         url = row.get('url',''); title = str(row.get('title') or 'Untitled report')[:180]
         text = str(row.get('description') or row.get('snippet') or '').strip()[:1800]
         if title.lower() in ('post','untitled report') and text: title=' '.join(text.split())[:100]
-        if not text or url in seen or urlparse(url).scheme not in ('https','http'): continue
-        host=(urlparse(url).hostname or '').lower()
+        if not isinstance(url,str) or not text or url in seen: continue
+        try:
+            parsed=urlsplit(url); host=(parsed.hostname or '').lower()
+            if parsed.scheme not in ('https','http') or not domain_candidate(host) or parsed.username or parsed.password or parsed.port not in (None,443,80): continue
+            if host.endswith(('.local','.internal','.example','.localhost','.test','.invalid')): continue
+        except ValueError: continue
         if scope and not (host==scope or host.endswith('.'+scope)): continue
         social=next((site for site in ('reddit.com','facebook.com','instagram.com','youtube.com','x.com','tiktok.com') if host==site or host.endswith('.'+site)),None)
         if social and not is_social_post(url,social): continue

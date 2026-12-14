@@ -1,6 +1,7 @@
 """Activity analytics using retrieved report records only."""
 from collections import Counter
-from investigation import GENERIC_DOMAINS
+from knowledge import is_generic_domain
+from sources import publication_date
 from urllib.parse import urlsplit
 import altair as alt
 import streamlit as st
@@ -13,7 +14,7 @@ def platform_name(url):
 
 def analytics_data(reports,case_id,selected):
     public=[r for r in reports if r.id!=case_id and r.source.startswith(('http://','https://'))]
-    dated=sorted([r for r in public if r.published],key=lambda r:r.published,reverse=True)
+    dated=sorted([r for r in public if publication_date(r.published)],key=lambda r:r.published,reverse=True)
     counts=Counter(r.published for r in dated)
     platforms=Counter(platform_name(r.source) for r in public)
     return public,dated,counts,platforms
@@ -28,17 +29,19 @@ def render_timeline(reports,case_id,selected,reputation=None,verification_ids=()
     d.metric('Source categories',len(platforms))
     if len(counts)>=2:
         relevant=Counter(r.published for r in dated if r.id in selected)
+        context=Counter(r.published for r in dated if r.id in verification_ids and r.id not in selected)
         days=sorted(counts)
         data=[]
-        running=matched=0
+        running=matched=verified=0
         for day in days:
-            running+=counts[day]; matched+=relevant[day]
+            running+=counts[day]; matched+=relevant[day]; verified+=context[day]
             data.extend([{'date':day,'reports':running,'on_date':counts[day],'series':'Retrieved'},
-                         {'date':day,'reports':matched,'on_date':relevant[day],'series':'Included in reasoning'}])
+                         {'date':day,'reports':matched,'on_date':relevant[day],'series':'Included in reasoning'},
+                         {'date':day,'reports':verified,'on_date':context[day],'series':'Topic verification'}])
         base=alt.Chart(alt.Data(values=data)).encode(
             x=alt.X('date:T',title=None,axis=alt.Axis(format='%b %Y',tickCount=5,labelOverlap='greedy',grid=False)),
             y=alt.Y('reports:Q',title='Cumulative dated reports',scale=alt.Scale(zero=True,domainMax=max(2,len(dated)+1)),axis=alt.Axis(tickMinStep=1,gridOpacity=.12)),
-            color=alt.Color('series:N',title=None,scale=alt.Scale(domain=['Retrieved','Included in reasoning'],range=['#8ba1ba','#ef7979']),legend=alt.Legend(orient='top')),
+            color=alt.Color('series:N',title=None,scale=alt.Scale(domain=['Retrieved','Included in reasoning','Topic verification'],range=['#8ba1ba','#ef7979','#5cbfb1']),legend=alt.Legend(orient='top')),
             tooltip=[alt.Tooltip('date:T',title='Publication date',format='%B %d, %Y'),alt.Tooltip('series:N'),alt.Tooltip('reports:Q',title='Cumulative reports',format='d'),alt.Tooltip('on_date:Q',title='Reports on date',format='d')])
         chart=(base.mark_line(strokeWidth=2.5,interpolate='step-after')+base.mark_point(filled=True,size=80)).properties(height=265).interactive(bind_y=False).configure_view(stroke=None)
         st.altair_chart(chart,use_container_width=True)
@@ -62,7 +65,7 @@ def render_timeline(reports,case_id,selected,reputation=None,verification_ids=()
         st.markdown('#### Dated reports')
         st.caption('Latest dated source: '+dated[0].published+(' (approximate)' if 'approximate' in dated[0].date_origin else ''))
         case=next(x for x in reports if x.id==case_id)
-        blocked={d for d in case.domains if d.removeprefix('www.') not in GENERIC_DOMAINS}
+        blocked={d for d in case.domains if not is_generic_domain(d)}
         if reputation: blocked.add(reputation['domain'])
         for r in dated:
             with st.expander(r.published+(' (approx.)' if 'approximate' in r.date_origin else '')+' · '+r.title[:100]):
@@ -72,4 +75,4 @@ def render_timeline(reports,case_id,selected,reputation=None,verification_ids=()
     if unknown:
         with st.expander(f'Undated reports ({unknown})'):
             for r in public:
-                if not r.published: st.text(r.id+' · '+r.title)
+                if not publication_date(r.published): st.text(r.id+' · '+r.title)

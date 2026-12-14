@@ -50,7 +50,9 @@ def parse_json(text):
     return json.loads(text)
 
 def check_connection(key,model):
-    return chat(key,model,'Reply with exactly OK.','Connection test',max_tokens=32)
+    result=chat(key,model,'Reply with exactly OK.','Connection test',max_tokens=32)
+    if result.strip().upper().rstrip('.')!='OK': raise ValueError('Unexpected connection test response.')
+    return result
 
 def plain(value):
     if not isinstance(value,str): return ''
