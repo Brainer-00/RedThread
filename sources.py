@@ -201,7 +201,7 @@ PUBLIC_HOSTS={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamab
 
 def official_service_root(u):
     # Narrow exception for a known official service; not arbitrary publisher homepages.
-    return u.hostname=='tracs.sindhpolice.gov.pk' and u.path in ('','/') and not u.query and not u.fragment
+    return u.hostname in ('tracs.sindhpolice.gov.pk','8171.bisp.gov.pk','bisp.gov.pk','www.bisp.gov.pk') and u.path in ('','/') and not u.query and not u.fragment
 
 def source_link(url, blocked=()):
     if not report_destination(url,blocked): return False

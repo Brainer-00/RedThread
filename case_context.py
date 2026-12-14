@@ -7,7 +7,9 @@ import re
 from urllib.parse import urlsplit
 
 TOPIC_PATTERNS={
-    'benefit_notice':r'\b(?:BISP|Benazir Income Support(?: Programme| Program)?|Benazir Kafalat|Ehsaas (?:program|programme|payment)|8171|government (?:benefit|grant|cash assistance))\b',
+    'benefit_notice':r'\b(?:BISP|Benazir Income Support(?: Programme| Program)?|Benazir Kafalat|Ehsaas (?:program|programme|payment)|8171)\b',
+    'government_benefit':r'\b(?:government (?:benefits?|grants?|cash assistance)|benefit payment|social security benefit)\b',
+    'identity_document':r'\b(?:identity card renewal|identity document verification|passport renewal)\b',
     'task_work':r'\b(?:product boosting|app optimization|optimization tasks?|rating (?:restaurants?|products?)|rate (?:restaurants?|products?)|paid (?:ratings?|reviews?|tasks?)|(?:top up|recharge|deposit).{0,65}(?:withdraw|unlock).{0,25}(?:earnings|tasks?|balance|money)?|negative (?:task |account )?balance)\b',
     'unordered_package':r'\b(?:brushing scam|unordered (?:package|parcel)|unexpected (?:package|parcel)|(?:package|parcel|item).{0,45}(?:never ordered|did not order|didn.t order)|(?:never ordered|did not order|didn.t order).{0,45}(?:package|parcel|item))\b',
     'qr_payment':r'\b(?:QR[\s-]*code|quishing)\b',
@@ -17,7 +19,7 @@ TOPIC_PATTERNS={
     'invoice':r'\b(?:invoice|business email compromise|vendor bank details|supplier bank details)\b',
     'sim_security':r'\b(?:SIM swap|SIM replacement|SIM registration|SIM blocked|PTA SIM|SIM verification)\b',
     'ticket_resale':r'\b(?:concert tickets?|event tickets?|ticket resale|match tickets?)\b',
-    'identity_notice':r'\b(?:NADRA|CNIC (?:renewal|verification|blocked)|identity card renewal)\b',
+    'identity_notice':r'\b(?:NADRA|CNIC (?:renewal|verification|blocked))\b',
     'account_recovery':r'\b(?:recovery scam|recover (?:my |your )?(?:lost |stolen )?(?:funds|crypto|money)|fund recovery|chargeback service)\b',
     'traffic_fine':r'\be[\s-]*chall[ae]n\w*\b|\btraffic\s+(?:e[\s-]*)?(?:chall[ae]n\w*|fine\w*|ticket\w*|penalt\w*|violation\w*)\b|\b(?:parking|speeding|road)\s+(?:fine\w*|ticket\w*|penalt\w*)\b|\bfaceless\s+e[\s-]*ticketing\b',
     'parcel_delivery':r'\b(?:parcel|package|courier|shipment|postal|delivery|tracking number)\b',
@@ -32,6 +34,8 @@ TOPIC_PATTERNS={
 }
 TOPIC_TERMS={
     'benefit_notice':'Pakistan BISP 8171 benefit payment verification',
+    'government_benefit':'government benefit payment verification fraud advisory',
+    'identity_document':'identity document renewal verification fraud advisory',
     'task_work':'online paid rating tasks top up withdraw earnings',
     'unordered_package':'unexpected unordered package brushing scam',
     'qr_payment':'QR code phishing safety',
@@ -72,8 +76,8 @@ def topics(text):
         found=[name for name in found if name not in ('banking',)]
     # Specific subjects take precedence over secondary payment/platform clues.
     for primary, secondary in (
-        ('benefit_notice',('banking',)), ('task_work',('recruitment','banking','investment')),
-        ('unordered_package',('parcel_delivery','qr_payment')), ('identity_notice',('banking',)),
+        ('benefit_notice',('banking','government_benefit')), ('task_work',('recruitment','banking','investment')),
+        ('unordered_package',('parcel_delivery','qr_payment')), ('identity_notice',('banking','identity_document')),
         ('sim_security',('account_security',)), ('account_recovery',('investment',)),
         ('invoice',('banking',)), ('ticket_resale',('marketplace',)),
     ):
@@ -138,7 +142,7 @@ def retry_queries(case):
 
 # Bounded, non-identifying concepts for unfamiliar inputs. Never forward names,
 # raw sentences, account identifiers, URLs or model-generated arbitrary queries.
-SPECIFIC_CONTEXT={'benefit_notice','task_work','unordered_package','tech_support','rental','romance','invoice','sim_security','ticket_resale','identity_notice','account_recovery'}
+SPECIFIC_CONTEXT={'government_benefit','identity_document','benefit_notice','task_work','unordered_package','tech_support','rental','romance','invoice','sim_security','ticket_resale','identity_notice','account_recovery'}
 ANCHORS={
     'escrow':r'\bescrow\b','overpayment':r'\boverpay(?:ment|s|ing)?\b',
     'refund':r'\brefund(?:s|ed)?\b','cheque':r'\b(?:cheque|check) (?:payment|deposit|clearance|cleared)\b',

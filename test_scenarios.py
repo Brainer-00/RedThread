@@ -56,6 +56,17 @@ def run():
     assert 'credential_request' not in benign.tactics
     assert assessment(infer(build([benign],case_id='C01'))[0],'C01')['status']=='Unresolved'
     assert 'traffic_fine' not in topics('University admission challan payment due in Karachi')
+    generic=Report('C01','Government grant','I received a government grant payment notice in London.')
+    assert 'government_benefit' in topics(generic.text) and 'benefit_notice' not in topics(generic.text)
+    assert all('BISP' not in q and 'Pakistan' not in q for q,_ in research_queries(generic,'',True))
+    assert relevance(generic,official)==BACKGROUND
+    identity=Report('C01','Identity','An identity card renewal notification arrived in London.')
+    assert 'identity_document' in topics(identity.text)
+    assert all('NADRA' not in q for q,_ in research_queries(identity,'',True))
+    from sources import source_link
+    assert source_link('https://8171.bisp.gov.pk/')
+    assert not source_link('https://8171.bisp.gov.pk/?next=example')
+    assert not source_link('https://8171.bisp.gov.pk/',{'bisp.gov.pk'})
     # Real generated pixels, actual installed Tesseract, then screenshot-only investigation.
     image=Image.new('RGB',(1000,430),'white')
     draw=ImageDraw.Draw(image); font=ImageFont.truetype('DejaVuSans.ttf',37)
