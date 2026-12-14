@@ -20,6 +20,7 @@ jobs:
       - run: python -m compileall -q app.py ai_client.py investigation.py knowledge.py sources.py vision.py case_context.py ui
       - run: python test_knowledge.py
       - run: python test_ai_client.py
+      - run: python test_graph.py
       - name: Streamlit smoke test
         run: |
           python - <<'PY'

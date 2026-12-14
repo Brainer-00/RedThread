@@ -140,6 +140,11 @@ def test():
     assert assessment(context_graph,'C01')['public_matches']==0
     assert assessment(context_graph,'C01')['status']=='Unresolved'
     assert not new_facts
+    add_verification_context(base_context,'C01',[parcel,foreign],background=True)
+    all_graph,all_derived=infer(base_context)
+    assert (entity('report','C01'),N.retrievedReport,entity('report','R01')) in all_graph
+    assert not list(all_graph.objects(entity('report','R01'),N.usesTactic))
+    assert all_derived==new_facts and assessment(all_graph,'C01')==assessment(context_graph,'C01')
     assert source_link(portal.source) and report_destination(portal.source)
     assert not source_link(portal.source,{'sindhpolice.gov.pk'})
     assert not source_link('https://tracs.sindhpolice.gov.pk/?next=example')

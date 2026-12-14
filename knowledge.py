@@ -87,7 +87,7 @@ def build(reports, reviewed_domains=(), independent_pairs=(), case_id=None, repu
         g.add((d, N.reputationProvider, Literal('VirusTotal')))
     return g
 
-def add_verification_context(g, case_id, reports):
+def add_verification_context(g, case_id, reports, *, background=False):
     """Assert provenance-only links for context sources, not scam-pattern evidence.
 
     Do not mark these sources publicReport or insert their tactics/domains:
@@ -98,16 +98,17 @@ def add_verification_context(g, case_id, reports):
     for report in reports:
         node = entity('report', report.id)
         if node == case or (node, RDF.type, N.Report) in g: continue
-        if not report.source.startswith(('https://','http://')): continue
+        if not background and not report.source.startswith(('https://','http://')): continue
         g.add((node, RDF.type, N.Report))
         g.add((node, RDFS.label, Literal(report.id + ' · ' + report.title)))
-        g.add((node, N.verificationSource, Literal(True)))
-        g.add((case, N.contextVerification, node))
+        g.add((node, N.backgroundSource if background else N.verificationSource, Literal(True)))
+        g.add((case, N.retrievedReport if background else N.contextVerification, node))
         if report.published: g.add((node, N.publicationDate, Literal(report.published)))
-        src = entity('source', report.source)
-        g.add((src, RDF.type, N.Source))
-        g.add((src, RDFS.label, Literal(urlparse(report.source).hostname or 'Public source')))
-        g.add((node, N.reportedBy, src))
+        if report.source:
+            src = entity('source', report.source)
+            g.add((src, RDF.type, N.Source))
+            g.add((src, RDFS.label, Literal(urlparse(report.source).hostname or 'Demo source')))
+            g.add((node, N.reportedBy, src))
     return g
 
 # Rules are declarative graph patterns; variables are bound by SPARQL joins.

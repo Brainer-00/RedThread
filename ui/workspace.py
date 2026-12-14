@@ -143,8 +143,10 @@ def render():
         filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform','Campaign'],key=key+'filters')
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
     verification=[r for r in reports if r.id!=case_id and relevance(case,r)==VERIFICATION and r.id not in ids] if mode=='Investigation' else []
+    background=[r for r in reports if r.id!=case_id and r.id not in ids and r not in verification]
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     add_verification_context(base,case_id,verification)
+    add_verification_context(base,case_id,background,background=True)
     try:
         graph,derived=infer(base); finding=assessment(graph,case_id)
     except Exception:
@@ -207,9 +209,9 @@ def render():
     c1.metric('Reasoning reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
     with overview:
-        if verification: st.caption(f'{len(verification)} contextual sources shown separately from scam-pattern reasoning.')
-        draw(graph,active+verification,case_id,filters,inferred)
-        st.caption('Select a report to inspect its source. Search a node and press Enter. Dotted lines show retrieval; teal dotted lines show topic verification; dashed lines show inference. All links reveals extra relationships.')
+        st.caption(f'{len(ids)} selected for reasoning · {len(verification)} verification · {len(background)} background / excluded. All reports remain visible when the Report filter is enabled.')
+        draw(graph,reports,case_id,filters,inferred)
+        st.caption('Select a node to inspect its source. Search and press Enter. Drag to explore; pause motion for a stable view. Solid coral links indicate selection for reasoning, not a finding of fraud. Teal and gray dotted links indicate verification and background; violet dashed links are inferred.')
     with activity_tab:
         render_timeline(reports,case_id,ids,rep)
     with st.container():
@@ -237,7 +239,7 @@ def render():
     with evidence:
         st.caption('Results are labeled as search excerpts or selected passages read from public articles. Exact phrases support candidate facts; their meaning and source independence still require review.')
         for r in reports:
-            tag='Submitted evidence' if r.id==case_id else relevance(next(x for x in reports if x.id==case_id),r)
+            tag='Submitted evidence' if r.id==case_id else 'Selected for reasoning' if r.id in ids else 'Topic verification' if r in verification else 'Background / excluded'
             with st.expander(r.title[:110]+' · '+tag,expanded=r.id==case_id):
                 if r.id!=case_id: st.caption('Source reference: '+r.id)
                 st.caption(r.method+' · '+r.source_kind)

@@ -14,7 +14,10 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
 #rt-inspector{background:#171c23;border-left:1px solid #303641;padding:17px 15px;overflow:auto;max-height:695px;overflow-wrap:anywhere}
 #rt-inspector h3{font-size:14px;font-weight:600;margin:0 0 16px;color:#e9edf3}
 #rt-node-head{display:flex;gap:10px;align-items:center;margin-bottom:12px}
-#rt-node-icon{width:38px;height:38px;object-fit:contain;padding:5px;border:1px solid #39424e;border-radius:10px;background:#202731;flex:none}
+#rt-node-icon{width:46px;height:46px;object-fit:contain;padding:3px;border:1px solid #39424e;border-radius:13px;background:#202731;flex:none}
+#rt-classification{font-size:11px;line-height:1.5;padding:9px 10px;margin:0 0 12px;border:1px solid #3a4654;border-radius:7px;background:#1e2631;color:#cbd5e1}
+#rt-classification:empty{display:none}
+#rt-motion[aria-pressed=true]{border-color:#5cbfb1;color:#a1e3da}
 #rt-type{font-size:11px;color:#aeb8c6;margin-bottom:4px}
 #rt-title{font-size:15px;font-weight:600;line-height:1.35;margin:0}
 #rt-source{font-size:11px;color:#aeb8c6;line-height:1.45;margin-bottom:12px}
@@ -44,15 +47,16 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
       <button id="rt-minus" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button id="rt-plus" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
       <button id="rt-fit" aria-label="Fit graph" title="Fit graph"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/></svg></button>
+      <button id="rt-motion" aria-pressed="true" title="Pause or resume graph motion"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause motion</span></button>
       <label title="Show secondary evidence links and report-to-report relationships"><input id="rt-all" type="checkbox"> All links</label>
     </div>
     <div id="rt-canvas-slot"></div>
-    <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case / association</span><span><i class="rt-dot" style="background:#c5cbd4"></i>Report</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span><i class="rt-dot" style="background:#e0b36a"></i>Platform</span><span><i class="rt-dot" style="background:#a6a3c9"></i>Publisher</span><span><i class="rt-dot" style="background:#d4a8dc"></i>Public brand mention</span><span>Dotted: retrieved</span><span><i class="rt-dot" style="background:#5cbfb1"></i>Teal dotted: topic verification</span><span>Dashed: inferred</span></div>
+    <div id="rt-legend"><span><i class="rt-dot" style="background:#ed7777"></i>Case</span><span><i class="rt-dot" style="background:#ed8b8b"></i>Selected for reasoning</span><span><i class="rt-dot" style="background:#5cbfb1"></i>Verification · dotted</span><span><i class="rt-dot" style="background:#8593a6"></i>Background · dotted</span><span><i class="rt-dot" style="background:#b3a1ef"></i>Inferred · dashed</span><span><i class="rt-dot" style="background:#60c4a3"></i>Tactic</span><span><i class="rt-dot" style="background:#7aa8f0"></i>Domain</span><span><i class="rt-dot" style="background:#e0b36a"></i>Platform</span><span><i class="rt-dot" style="background:#a6a3c9"></i>Publisher</span><span><i class="rt-dot" style="background:#d4a8dc"></i>Public brand</span></div>
   </div>
   <aside id="rt-inspector">
     <h3>Evidence inspector</h3>
     <div id="rt-node-head"><img id="rt-node-icon" alt=""><div><div id="rt-type"></div><div id="rt-title">Select a node</div></div></div>
-    <div id="rt-source"></div><div id="rt-desc">Select a report or entity to inspect its evidence.</div><div id="rt-facts"></div><div id="rt-links"></div>
+    <div id="rt-source"></div><div id="rt-classification"></div><div id="rt-desc">Select a report or entity to inspect its evidence.</div><div id="rt-facts"></div><div id="rt-links"></div>
   </aside>
 </div>
 <script>
@@ -62,7 +66,12 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
   const canvas=by('mynetwork');
   if(!canvas || typeof network==='undefined')return;
   by('rt-canvas-slot').appendChild(canvas);
-  const animation=window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:320,easingFunction:'easeInOutQuad'};
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animation=reduced?false:{duration:360,easingFunction:'easeInOutQuad'};
+  let moving=!reduced;
+  function motion(on){moving=on;network.setOptions({physics:{enabled:on}});by('rt-motion').setAttribute('aria-pressed',String(on));by('rt-motion').querySelector('span').textContent=on?'Pause motion':'Resume motion';}
+  by('rt-motion').onclick=()=>motion(!moving);
+  if(reduced) motion(false);
   function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;}
   function inspect(id){
     const item=meta[id];if(!item)return;
@@ -72,6 +81,8 @@ html,body{margin:0;background:#111419;color:#e1e5eb;font:13px system-ui,-apple-s
     by('rt-title').textContent=item.title;by('rt-type').textContent=item.type;
     by('rt-source').textContent=[item.source,item.method].filter(Boolean).join(' / ');
     by('rt-desc').textContent=item.description;
+    const classification=by('rt-classification');classification.textContent=item.classification||'';classification.style.borderColor=item.color;
+    by('rt-type').style.color=item.color;
     const icon=by('rt-node-icon');icon.onerror=()=>{icon.onerror=null;icon.src=item.fallback;};icon.src=item.image;
     const facts=by('rt-facts');facts.replaceChildren();item.facts.forEach(f=>facts.appendChild(el('span','',f)));
     const links=by('rt-links');links.replaceChildren();
