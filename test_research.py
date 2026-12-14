@@ -53,6 +53,15 @@ def test():
         from investigation import investigate
         rows,rep,queries,warnings=investigate(STORY,fire_key='mock',research=True,community=True)
         assert len(rows)==1 and any('No subject-specific' in w for w in warnings)
+    case=extract_local(Report('C01','Submitted evidence',STORY))
+    for key in ('mock',''):
+        with patch('investigation.investigate',return_value=([case,official,generic],None,[],[])),patch('investigation.interpretation',side_effect=failed):
+            rows,rep,queries,warnings,note=full_investigation(STORY,'','mock',key,'model','','','model',[],lambda *a,**kw:None)
+        assert note['local'] and note['sources']==[official.id]
+        assert official.text in note['signals'][0]
+        assert generic.id not in note['sources'] and 'parcel delivery' not in note['summary']
+        assert 'insufficient' in note['summary'] and 'traffic e-challan' in note['summary']
+        if key: assert any('AI explanation unavailable' in w for w in warnings)
     print('PASS: actual challan wording, variants, search retry, live-reference recovery, no invented evidence, contextual separation.')
 
 if __name__=='__main__': test()

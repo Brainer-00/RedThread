@@ -84,7 +84,7 @@ The symbolic engine computes a finite positive-rule closure using 11 SPARQL CONS
 
 ### AI and research configuration
 
-APINex uses the OpenAI-compatible endpoint at `https://api.apinex.bond/v1/chat/completions`. The primary model processes submitted evidence; the secondary model is preferred for public-excerpt analysis and the final explanation. An unavailable or invalid AI response can trigger the alternate route, and vision failures can fall back to local OCR.
+APINex uses the OpenAI-compatible endpoint at `https://api.apinex.bond/v1/chat/completions`. The primary model processes submitted evidence; the secondary model is preferred for public-excerpt analysis and the final explanation. An unavailable or invalid AI response can trigger the alternate route. Vision failures can fall back to local OCR; explanation failures display a local assessment with retrieved excerpts and formal findings.
 
 Firecrawl retrieves public web and news results and indexed social posts. Source analysis is batched, with bounded retrieval of up to three publisher articles and three indexed social posts. The activity panel reports actual research events. Request read-inactivity timeouts are 120 seconds for AI, 75 for search, 65 for article retrieval (50-second provider-side budget), and 40 for VirusTotal; upstream timeouts can differ.
 

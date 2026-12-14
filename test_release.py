@@ -33,6 +33,7 @@ def test():
         assert not app.exception,list(app.exception)
         assert any('Investigation findings' in x.value for x in app.subheader)
         assert any('Formal inference rules' in x.value for x in app.markdown)
+        assert any('Local evidence-based assessment' in x.value for x in app.caption)
         app.radio[0].set_value('Example case').run()
         assert not app.exception,list(app.exception)
     # Actual analytics aggregation and true date coverage.

@@ -1,5 +1,6 @@
 """Case intake and bounded public research; no UI imports or private-profile lookup."""
 import re
+from textwrap import shorten
 from urllib.parse import urlsplit, quote
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -330,6 +331,25 @@ def assessment(graph, case_id):
                       'Evidence is insufficient to establish safety or fraud. Verify independently before proceeding.')}
 
 
+def local_explanation(case,finding,matched,verification):
+    """Explain the current evidence without AI or additional inference."""
+    sources=sorted(verification,key=lambda r:not official_context(r.source))+list(matched)
+    subjects=[TOPIC_TERMS[t] for t in topics(case.text)] or public_anchors(case.text)
+    subject=' / '.join(subjects[:2]) or 'the submitted scenario'
+    summary=f"For {subject}, {len(verification)} verification source(s) and {len(matched)} report(s) selected for reasoning are available. "
+    if finding['patterns']:
+        summary+='Formal warning patterns: '+', '.join(finding['patterns'])+'. '
+    summary+=finding['action']
+    signals=[]
+    for r in sources[:5]:
+        excerpt=' '.join(r.text.split())
+        if excerpt:
+            signals.append(f'{r.id} · {r.title[:100]} — '+shorten(excerpt,360,placeholder='…'))
+    return {'summary':summary,'signals':signals,'sources':[r.id for r in sources[:5]],
+            'unknown':'Public reports and excerpts cannot authenticate the specific message, sender or payment destination. Contextual sources are not proof of fraud.',
+            'steps':finding['next_steps'],'local':True}
+
+
 def full_investigation(story,domain,fire,gem,model,vt,second,second_model,images,progress):
     reports,rep,queries,warnings=investigate(story,domain,fire,gem,model,True,True,vt,second,second_model,progress,images)
     case=reports[0]
@@ -344,5 +364,6 @@ def full_investigation(story,domain,fire,gem,model,vt,second,second_model,images
             note=interpretation(second or gem,second_model if second else model,case,finding,matched+verification,
                                 fallback=(gem,model) if second else None,verification_ids={r.id for r in verification})
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
-            warnings.append('AI explanation unavailable; formal findings and evidence remain available.')
+            warnings.append('AI explanation unavailable; showing a local evidence-based assessment instead.')
+    if not note: note=local_explanation(case,finding,matched,verification)
     return reports,rep,queries,warnings,note

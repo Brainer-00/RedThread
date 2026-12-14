@@ -6,7 +6,7 @@ import streamlit as st
 import time
 from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain, add_verification_context
-from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, is_generic_domain
+from investigation import full_investigation, assessment, local_explanation, relevance, reasoning_match, VERIFICATION, is_generic_domain
 from case_context import topics, TOPIC_TERMS, public_anchors
 from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
 from ui.graph import draw, label, COLORS
@@ -174,12 +174,15 @@ def render():
             st.text(case.text.split('Screenshot evidence (machine-read; verify against original):',1)[1].strip())
     with st.container(border=True):
         st.markdown('#### Assessment')
-        if mode=='Investigation' and isinstance(note,dict) and set(ids)==set(default_ids) and not reviewed and not independent:
+        if mode=='Investigation':
+            if not isinstance(note,dict) or note.get('local') or set(ids)!=set(default_ids) or reviewed or independent:
+                note=local_explanation(case,finding,[r for r in active if r.id!=case_id],verification)
+            if note.get('local'): st.caption('Local evidence-based assessment · no AI-generated claims')
             def paragraph(value):
                 st.markdown('<div class="rt-answer-text">'+escape(value)+'</div>',unsafe_allow_html=True)
             paragraph(note['summary'])
             if note.get('signals'):
-                st.markdown('**Evidence and warning signs**')
+                st.markdown('**Retrieved source excerpts**' if note.get('local') else '**Evidence and warning signs**')
                 for item in note['signals']: paragraph('• '+item)
             if note.get('unknown'):
                 st.markdown('**What remains uncertain**')
