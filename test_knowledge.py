@@ -103,6 +103,32 @@ def test():
     with patch('investigation.requests.get',return_value=mock):
         rep=domain_reputation('test-site.com','mock')
         assert rep['malicious']==0 and rep['undetected']==37
+    # Regression: a traffic e-challan query is not a parcel-delivery scam.
+    from sources import extract_ai
+    from investigation import reasoning_match, VERIFICATION, BACKGROUND
+    text='I received a link to pay my traffic e challen through SMS in Karachi. Is this legitimate?'
+    with patch('sources.routed_chat',return_value=([{'id':'C01','tactics':{'fake_delivery':'link to pay my traffic e challen through SMS'},'platforms':{'SMS':'SMS'}}],'mock')):
+        fine=extract_ai([Report('C01','Case',text)],'mock')[0]
+    assert 'fake_delivery' not in fine.tactics and 'SMS' in fine.platforms
+    qs=research_queries(fine,'',True)
+    assert any('karachipolice.gov.pk' in q for q,_ in qs)
+    assert any('official verification' in q for q,_ in qs)
+    assert all('parcel' not in q.lower() for q,_ in qs)
+    parcel=extract_local(Report('R01','Package delivery scam','Parcel delivery SMS requests payment.','https://news.example.com/parcel'))
+    advisory=extract_local(Report('R02','Karachi e-challan fraud warning','Karachi traffic police warn against fake e-challan SMS payment links.','https://karachipolice.gov.pk/public-announcement/example'))
+    foreign=extract_local(Report('R03','London parking fine SMS','London parking fine payment SMS scam.','https://news.example.com/london'))
+    assert relevance(fine,parcel)==BACKGROUND and not reasoning_match(fine,parcel)
+    assert relevance(fine,advisory)==VERIFICATION and not reasoning_match(fine,advisory)
+    assert relevance(fine,foreign)==BACKGROUND
+    assert not reasoning_match(campaign,parcel)
+    selected=[r for r in (parcel,advisory,foreign) if reasoning_match(fine,r)]
+    g,_=infer(build([fine]+selected,case_id='C01'))
+    assert assessment(g,'C01')['public_matches']==0
+    assert assessment(g,'C01')['status']=='Unresolved'
+    from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS
+    from knowledge import RULES
+    assert set(RULE_NOTATION)=={name.split(' · ')[0] for name in RULES}
+    assert len(WARNING_PAIRS)==7
     print(f'PASS: evidence withdrawal, shared tactic, independence, idempotence. {len(base)} base / {len(derived)} derived triples.')
 
 if __name__=='__main__': test()

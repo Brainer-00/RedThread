@@ -9,6 +9,7 @@ from sources import search, extract_ai, extract_local, read_public_source, sourc
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
 from knowledge import build, infer
+from case_context import topics, places, TOPIC_TERMS, report_context, official_traffic
 import json
 
 PUBLIC_TOPICS = {
@@ -71,14 +72,24 @@ def research_queries(case, domain, community, plan=None):
     chosen=[k for k in (plan or {}).get('topics',[]) if isinstance(k,str) and k in candidates and k in PUBLIC_TOPICS]
     chosen=list(dict.fromkeys(chosen+[k for k in priority if k in candidates]))[:3]
     terms=[PUBLIC_TOPICS[k] for k in chosen]
-    if not terms and not names and not domain:
+    context=topics(case.text)
+    location=places(case.text)
+    if not terms and not names and not domain and not context:
         observed=set(case.platforms)|set(local.platforms)
         platform=next((p for p in ('Discord','WhatsApp','Instagram','Facebook','Telegram','Reddit','YouTube','Email','SMS') if p in observed),None)
         return [(platform+' suspicious messages scam warning official safety',False)] if platform else []
-    topic=' '.join(names[:2]+terms[:2]) or 'reported scam complaints'
+    topic=' '.join(location[:2]+names[:2]+[TOPIC_TERMS[k] for k in context[:1]]+terms[:2]) or 'reported scam complaints'
     if names==['MrBeast'] and 'giveaway' in candidates:
         topic='MrBeast fake giveaway impersonation'+(' crypto casino' if 'crypto_casino' in candidates else '')
     result=[(topic+' security warning',False)]
+    if context:
+        result.insert(0,(' '.join(location[:2]+names[:2]+[TOPIC_TERMS[context[0]],'official verification legitimate procedure']),False))
+    if 'traffic_fine' in context:
+        topic=' '.join(location[:2]+[TOPIC_TERMS['traffic_fine'],'scam warning'])
+        result=[(topic,False),(' '.join(location[:2]+[TOPIC_TERMS['traffic_fine'],'official verification']),False)]
+        if set(location)&{'Karachi','Sindh'}:
+            result.insert(0,('Karachi e-challan SMS payment advisory site:karachipolice.gov.pk',False))
+            result.insert(1,('Sindh e-challan official verification SMS site:sindhpolice.gov.pk',False))
     if domain: result.insert(0,('"'+domain+'" scam reviews complaints',False))
     if community:
         observed=set(case.platforms)|set(local.platforms)
@@ -106,17 +117,33 @@ def plan_research(case,key,model,fallback,emit):
         return {k:item[k] for k in ('topics','platforms') if isinstance(item.get(k),list)}
     except (requests.RequestException,ValueError,KeyError,TypeError,IndexError): return {}
 
+BACKGROUND='Background / unmatched'
+VERIFICATION='Topic verification / context only'
 def relevance(case,report):
-    """Pattern overlap is not proof of a common perpetrator."""
-    case_domains=set(case.domains)-GENERIC_DOMAINS
-    if case_domains&set(report.domains): return 'Shared website'
+    """Separate contextual research from evidence of a matching scam pattern."""
+    case_domains={d.removeprefix('www.') for d in case.domains}-GENERIC_DOMAINS
+    report_domains={d.removeprefix('www.') for d in report.domains}
+    if case_domains&report_domains: return 'Shared website'
     common=set(case.campaigns)&set(report.campaigns)
     shared=set(case.tactics)&set(report.tactics)
     diagnostic={'giveaway','crypto_casino','task_deposit','advance_fee','credential_request','fake_job','fake_delivery','download_request','investment','account_compromise'}
+    expected=set(topics(case.text))
+    context=report_context(case,report)
+    # The same channel (e.g. SMS), or generic payment/credential words, cannot bridge unrelated subjects.
+    if expected and not context: return BACKGROUND
+    if 'traffic_fine' in expected and official_traffic(report.source): return VERIFICATION
     if common and shared&diagnostic: return 'Same brand + warning signs'
-    if common: return 'Background / unmatched'
-    if shared&diagnostic: return 'Similar warning signs'
-    return 'Background / unmatched'
+    if context and shared&diagnostic: return 'Similar warning signs'
+    # For cases outside the predefined context vocabulary, require a specific shared brand
+    # or a specific tactic, rather than generic payment/credential words alone.
+    if not expected and shared&{'giveaway','crypto_casino','task_deposit','fake_job','fake_delivery','investment','account_compromise','download_request'}:
+        return 'Similar warning signs'
+    if context: return VERIFICATION
+    return BACKGROUND
+
+def reasoning_match(case,report):
+    return relevance(case,report) not in (BACKGROUND,VERIFICATION)
+
 
 def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                 research=False, community=False, vt_key='', second_key='', second_model=SECOND_MODEL, progress=None, images=()):
@@ -206,7 +233,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             host=(urlsplit(row.source).hostname or '').removeprefix('www.')
             host_counts[host]=host_counts.get(host,0)+1
             row._rank=host_counts[host]
-        records=sorted(records,key=lambda r:r._rank)[:14]
+        records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) else False,r._rank))[:14]
         # Bounded metadata recovery: public publication pages and individual indexed posts.
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked=set(case.domains)-GENERIC_DOMAINS-{'discord.com','youtube.com'}
@@ -283,15 +310,16 @@ def assessment(graph, case_id):
 def full_investigation(story,domain,fire,gem,model,vt,second,second_model,images,progress):
     reports,rep,queries,warnings=investigate(story,domain,fire,gem,model,True,True,vt,second,second_model,progress,images)
     case=reports[0]
-    matched=[r for r in reports[1:] if relevance(case,r)!='Background / unmatched']
+    matched=[r for r in reports[1:] if reasoning_match(case,r)]
+    verification=[r for r in reports[1:] if relevance(case,r)==VERIFICATION]
     graph,_=infer(build([case]+matched,case_id=case.id,reputation=rep))
     finding=assessment(graph,case.id)
     note=''
     if gem:
         progress('Preparing the evidence-based answer',stage='summary')
         try:
-            note=interpretation(second or gem,second_model if second else model,case,finding,matched,
-                                fallback=(gem,model) if second else None)
+            note=interpretation(second or gem,second_model if second else model,case,finding,matched+verification,
+                                fallback=(gem,model) if second else None,verification_ids={r.id for r in verification})
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
             warnings.append('AI explanation unavailable; formal findings and evidence remain available.')
     return reports,rep,queries,warnings,note

@@ -7,7 +7,9 @@ import streamlit as st
 import time
 from datetime import datetime, timezone
 from knowledge import N, RULES, build, infer, demo, explain
-from investigation import full_investigation, assessment, relevance, GENERIC_DOMAINS
+from investigation import full_investigation, assessment, relevance, reasoning_match, VERIFICATION, GENERIC_DOMAINS
+from case_context import topics, TOPIC_TERMS
+from ui.rule_notation import RULE_NOTATION, WARNING_PAIRS, warning_formula
 from ui.graph import draw, label, COLORS
 from ai_client import check_connection
 from ui.evidence import show_source
@@ -127,7 +129,7 @@ def render():
     with st.expander('Advanced evidence review and KRR controls',expanded=False):
         other=[r.id for r in reports if r.id!=case_id]
         case=next(r for r in reports if r.id==case_id)
-        default_ids=other if mode=='Example case' else [r.id for r in reports if r.id!=case_id and relevance(case,r)!='Background / unmatched']
+        default_ids=other if mode=='Example case' else [r.id for r in reports if r.id!=case_id and reasoning_match(case,r)]
         titles={r.id:r.id+' · '+r.title[:38] for r in reports}
         excluded=st.multiselect('Exclude automatically matched reports',default_ids,default=[],key=key+'excluded',format_func=lambda x:titles[x])
         added=st.multiselect('Include additional background reports',[x for x in other if x not in default_ids],default=[],key=key+'added',format_func=lambda x:titles[x])
@@ -140,6 +142,7 @@ def render():
         independent=st.multiselect('Confirm independent source pairs',pairs,default=[('R01','R02')] if mode=='Example case' and ('R01','R02') in pairs else [],key=key+'pairs',format_func=lambda x:' / '.join(x),help='Only confirm after checking that the reports are independently sourced. Separate URLs alone are insufficient.')
         filters=st.multiselect('Visible node types (reports include source links)',list(COLORS),default=['Report','Tactic','Domain','Platform','Campaign'],key=key+'filters')
         inferred=st.toggle('Show inferred relationships',True,key=key+'inferred')
+    verification=[r for r in reports if r.id!=case_id and relevance(case,r)==VERIFICATION and r.id not in ids] if mode=='Investigation' else []
     base=build(active,reviewed,independent,case_id=case_id,reputation=rep)
     try:
         graph,derived=infer(base); finding=assessment(graph,case_id)
@@ -151,6 +154,10 @@ def render():
     associations=list(graph.subject_objects(N.possibleAssociation))
     st.divider()
     st.subheader('Investigation findings')
+    if mode=='Investigation':
+        subjects=[TOPIC_TERMS[t] for t in topics(case.text)]
+        if subjects: st.caption('Research context: '+ ' · '.join(subjects))
+        if not default_ids and verification: st.caption('Topic verification sources were found, but no matching scam pattern is established by them.')
     st.markdown('**'+finding['status']+'**')
     if mode=='Investigation' and 'Screenshot evidence (machine-read; verify against original):' in case.text:
         with st.expander('What RedThread read from your screenshot',expanded=False):
@@ -168,7 +175,7 @@ def render():
                 st.markdown('**What remains uncertain**')
                 paragraph(note['unknown'])
             if note.get('sources'):
-                refs={r.id:r for r in active}
+                refs={r.id:r for r in active+verification}
                 st.markdown('**Supporting sources**')
                 for sid in note['sources']:
                     if sid in refs:
@@ -186,6 +193,15 @@ def render():
         if mode=='Investigation' and (not queries or len(reports)==1):
             st.caption('No public research results were obtained. This assessment is limited to submitted evidence.')
 
+    if verification:
+        with st.expander(f'Topic verification sources ({len(verification)})',expanded=not bool(default_ids)):
+            st.caption('These sources address the subject or official procedure. They are not included in the default scam-pattern inference.')
+            blocked={d for d in case.domains if d.removeprefix('www.') not in GENERIC_DOMAINS}
+            if rep: blocked.add(rep['domain'])
+            for r in verification:
+                if source_link(r.source,blocked): st.link_button('Verify '+r.id+' · '+r.title[:95],r.source)
+                else: st.text(r.id+' · '+r.title)
+            st.caption('Additional excerpts and source navigation are available in Sources below.')
     c1,c2,c3,c4=st.columns(4)
     c1.metric('Included reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
@@ -238,11 +254,24 @@ def render():
             st.text(label(graph,x)+' / '+label(graph,y)); st.json(explain(graph,x,y))
         st.dataframe([{'Subject':label(graph,x),'Relation':str(p).rsplit('/',1)[-1],'Object':label(graph,y),'Rule':rule} for (x,p,y),rule in sorted(derived.items(),key=lambda item:(case_id not in label(graph,item[0][0]) and case_id not in label(graph,item[0][2]),item[1],str(item[0])))],use_container_width=True,hide_index=True)
     with rules:
-        st.caption('SPARQL CONSTRUCT rules apply to the RDF graph until no new facts can be derived. Withdrawing evidence recomputes the closure.')
-        st.caption('R1, R2 and similar identifiers are rule numbers for the KRR explanation, not risk ratings.')
+        st.markdown('#### Formal inference rules')
+        st.caption('First-order predicate-logic schemas of the executable RDF/SPARQL rules. Forward chaining applies the rules until no new triples can be derived. Withdrawing evidence recomputes the closure.')
+        st.markdown('**Notation**')
+        st.markdown('∀ for all · ∃ there exists · ∧ AND · ∨ OR · → implies · > greater than. Variables a and b denote reports, d a domain, t a tactic, c a public brand, p a pattern, and m/s detection counts. LexBefore is lexical URI order (distinct, ordered pairs). Unary predicates abbreviate RDF properties with Boolean true.')
+        st.caption('No logical negation (¬) or closed-world assumption is used: missing evidence does not imply falsehood. R1–R11 are rule identifiers, not risk ratings.')
         for title,rule in sorted(RULES.items(),key=lambda item:int(item[0].split(' · ')[0][1:])):
-            st.markdown('**'+title+'**')
-            st.code('PREFIX rt: <https://redthread.example/ontology/>\n'+rule,language='sparql')
+            code=title.split(' · ')[0]
+            formulas,description=RULE_NOTATION[code]
+            with st.container(border=True):
+                st.markdown('**'+title+'**')
+                for formula in formulas: st.latex(formula)
+                st.write(description)
+                if code=='R5':
+                    with st.expander('Seven warning-pattern rules (expanded notation)'):
+                        st.caption('Each named tactic T(x) abbreviates UsesTactic(x,t); each named conclusion P(x) abbreviates WarningPattern(x,p) with the corresponding configured label.')
+                        for a,b,p in WARNING_PAIRS: st.latex(warning_formula(a,b,p))
+                with st.expander('Executable SPARQL · '+code):
+                    st.code('PREFIX rt: <https://redthread.example/ontology/>\n'+rule,language='sparql')
     with triples:
         st.download_button('Export RDF / Turtle',graph.serialize(format='turtle'),file_name='redthread.ttl',mime='text/turtle')
         st.dataframe([{'Subject':str(s),'Predicate':str(p),'Object':str(o),'Status':'Inferred' if (s,p,o) in derived else 'Asserted'} for s,p,o in sorted(graph,key=lambda t:tuple(map(str,t)))],hide_index=True,use_container_width=True)
