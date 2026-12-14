@@ -62,8 +62,16 @@ TOPIC_TERMS={
 PLACES=('Karachi','Sindh','Lahore','Punjab','Islamabad','Rawalpindi','Peshawar','Quetta','Pakistan','London','United Kingdom','United States','India','Dubai','United Arab Emirates')
 # Recognized government hosts, not a whitelist of all safe websites.
 OFFICIAL_TRAFFIC={'karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk'}
+FINANCIAL_PROVIDERS={'JazzCash':(r'\bjazz\s*cash\b','jazzcash.com.pk'),
+                     'Easypaisa':(r'\beasy\s*paisa\b','easypaisa.com.pk'),
+                     'PayPal':(r'\bpaypal\b','paypal.com')}
+
+def financial_providers(text):
+    return [name for name,(pattern,_) in FINANCIAL_PROVIDERS.items() if re.search(pattern,text,re.I)]
+
 def topics(text):
     found=[name for name,pattern in TOPIC_PATTERNS.items() if re.search(pattern,text,re.I)]
+    if financial_providers(text) and 'banking' not in found: found.append('banking')
     if 'traffic_fine' not in found and not re.search(r'\b(?:university|college|tuition|admission|school|exam)\b',text,re.I) and re.search(r'\bchal{1,2}[ae]n(?:s)?\b',text,re.I):
         if not set(found)&{'tax_notice','utility_bill'} and (
             re.search(r'\b(?:traffic|vehicle|car|bike|driv\w*|fine|violation|police|sms|ticket|payment|pay|alert|received|register\w*)\b',text,re.I)
@@ -96,6 +104,12 @@ def report_context(case,report):
     if not expected: return anchor_match(case,report)
     if not (expected&observed): return False
     if expected&SPECIFIC_CONTEXT and not (expected&observed&SPECIFIC_CONTEXT): return False
+    if 'banking' in expected:
+        named=financial_providers(case.text)
+        if named and not set(named)&set(financial_providers(report.title+' '+report.text)):
+            host=(urlsplit(report.source).hostname or '').lower()
+            if not any(host==FINANCIAL_PROVIDERS[n][1] or host.endswith('.'+FINANCIAL_PROVIDERS[n][1]) for n in named):
+                return False
     if 'traffic_fine' in expected:
         if 'traffic_fine' not in observed: return False
         wanted=set(places(case.text))
@@ -120,6 +134,10 @@ KARACHI_TRAFFIC_REFERENCES=(
 def verification_targets(case):
     if 'traffic_fine' in topics(case.text) and set(places(case.text))&{'Karachi','Sindh'}:
         return KARACHI_TRAFFIC_REFERENCES
+    if 'banking' in topics(case.text) and 'JazzCash' in financial_providers(case.text):
+        return (('JazzCash customer support and security guidance','https://www.jazzcash.com.pk/contact-us/'),)
+    if 'giveaway' in topics(case.text) and re.search(r'\bmr\.?\s*beast\b',case.text,re.I):
+        return (('Bitdefender report on compromised Discord accounts and fake giveaways','https://www.bitdefender.com/en-us/blog/hotforsecurity/hackers-are-using-stolen-discord-accounts-to-spread-fake-mrbeast-giveaways'),)
     return ()
 
 def retry_queries(case):
@@ -128,7 +146,7 @@ def retry_queries(case):
     if not known:
         clues=public_anchors(case.text)
         return [(' '.join(clues[:4])+' fraud warning',False)] if len(clues)>=2 else []
-    location=' '.join(places(case.text)[:2])
+    location=' '.join(places(case.text)[:2]+financial_providers(case.text)[:2])
     if known[0]=='traffic_fine':
         return [(' '.join(x for x in (location,'challan SMS fake police') if x),False),
                 (' '.join(x for x in (location,'e-challan official verification') if x),False)]
@@ -170,5 +188,5 @@ def anchor_match(case,report):
 def official_context(url):
     try: host=(urlsplit(url).hostname or '').lower().rstrip('.')
     except (ValueError,TypeError): return False
-    domains=('bisp.gov.pk','pid.gov.pk','nadra.gov.pk','pta.gov.pk','sbp.org.pk','fia.gov.pk','nccia.gov.pk','ftc.gov','fbi.gov','ic3.gov','uspis.gov','scamwatch.gov.au')
+    domains=('bisp.gov.pk','pid.gov.pk','nadra.gov.pk','pta.gov.pk','sbp.org.pk','fia.gov.pk','nccia.gov.pk','ftc.gov','fbi.gov','ic3.gov','uspis.gov','scamwatch.gov.au','jazzcash.com.pk','easypaisa.com.pk','paypal.com')
     return official_traffic(url) or any(host==d or host.endswith('.'+d) for d in domains)

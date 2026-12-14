@@ -11,7 +11,7 @@ PATTERNS = {
  'advance_fee': r'advance fee|registration fee|processing fee|upfront (?:fee|payment)|pay (?:a |the )?fee',
  'impersonation': r'impersonat\w*|pretend(?:ed|ing)? to be|posed as',
  'urgency': r'urgent|immediately|act now|limited time|expires',
- 'credential_request': r'requested credentials|(?:send|share|provide|enter|submit|confirm|reveal|asked for|asking for|requested|give).{0,30}(?:password|one.time password|verification code|\bOTP\b|credentials|seed phrase)',
+ 'credential_request': r'requested credentials|(?:send|share|provide|enter|submit|confirm|reveal|asked for|asking for|requested|give).{0,30}(?:password|one.time password|verification code|\bOTP\b|credentials|seed phrase|\bMPIN\b|\bPIN\b)',
  'guaranteed_returns': r'guaranteed returns?|guaranteed profit',
  'fake_job': r'job offer|fake job|recruit(?:er|ment)|(?:offered|paid|pay me|earn money).{0,40}(?:rate restaurants?|rate products?|rating restaurants?|rating products?|complete tasks?|product boosting|optimization tasks?)',
  'fake_delivery': r'failed delivery|parcel delivery|package delivery|delivery scam|(?:parcel|package|courier|shipment).{0,45}(?:tracking|delivery|fee)|(?:tracking|delivery).{0,45}(?:parcel|package|courier|shipment)',
@@ -46,7 +46,7 @@ def publication_date(value):
         return d.isoformat() if date(1990,1,1)<=d<=date.today() else ''
     except ValueError: return ''
 
-PUBLIC_CAMPAIGNS={'MrBeast':r'\bmr\.?\s*beast\b','PayPal':r'\bpaypal\b','Microsoft':r'\bmicrosoft\b','Amazon':r'\bamazon\b','Binance':r'\bbinance\b','Netflix':r'\bnetflix\b','DHL':r'\bdhl\b','Meta':r'\bmeta\b','Apple':r'\bapple\b'}
+PUBLIC_CAMPAIGNS={'MrBeast':r'\bmr\.?\s*beast\b','PayPal':r'\bpaypal\b','JazzCash':r'\bjazz\s*cash\b','Easypaisa':r'\beasy\s*paisa\b','Microsoft':r'\bmicrosoft\b','Amazon':r'\bamazon\b','Binance':r'\bbinance\b','Netflix':r'\bnetflix\b','DHL':r'\bdhl\b','Meta':r'\bmeta\b','Apple':r'\bapple\b'}
 def campaign_names(text):
     return [n for n,p in PUBLIC_CAMPAIGNS.items() if re.search(p,text,re.I)]
 
@@ -107,14 +107,20 @@ def extract_local(r,preserve_method=False):
     def protective(match):
         before=r.text[max(0,match.start()-32):match.start()]
         return bool(re.search(r'\b(?:never|do not|don.t|not to|avoid)\s+(?:\w+\s+){0,2}\Z',before,re.I))
+    def unsupported(label,match):
+        if label=='credential_request': return protective(match)
+        if label=='account_compromise':
+            sentence=r.text[max(0,match.start()-70):match.start()]
+            return bool(re.search(r'\b(?:could|might|may|possibly|whether|if|suspect)\b[^.!?\n]{0,65}\Z',sentence,re.I))
+        return False
     for label, pattern in PATTERNS.items():
         for m in re.finditer(pattern, r.text, re.I):
-            if label=='credential_request' and protective(m): continue
+            if unsupported(label,m): continue
             r.tactics.setdefault(label,m.group()); break
-    if 'credential_request' in r.tactics:
-        evidence=r.tactics['credential_request']
-        matches=list(re.finditer(re.escape(evidence),r.text))
-        if matches and all(protective(m) for m in matches): del r.tactics['credential_request']
+    for label in ('credential_request','account_compromise'):
+        if label not in r.tactics: continue
+        matches=list(re.finditer(re.escape(r.tactics[label]),r.text))
+        if matches and all(unsupported(label,m) for m in matches): del r.tactics[label]
     for platform in sorted(PLATFORMS-{'X'}):
         if m := re.search(r'\b'+re.escape(platform)+r'\b', r.text, re.I): r.platforms.setdefault(platform,m.group())
     for m in DOMAIN.finditer(r.text):
@@ -199,7 +205,7 @@ def extract_ai(reports, key, model=DEFAULT_MODEL, fallback=None, notify=None):
     return reports
 
 
-PUBLIC_HOSTS={'bisp.gov.pk','pid.gov.pk','app.com.pk','nadra.gov.pk','pta.gov.pk','sbp.org.pk','fia.gov.pk','nccia.gov.pk','uspis.gov','mcafee.com','karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk','geo.tv','thenews.com.pk','arynews.tv','tribune.com.pk','fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
+PUBLIC_HOSTS={'jazzcash.com.pk','easypaisa.com.pk','paypal.com','bisp.gov.pk','pid.gov.pk','app.com.pk','nadra.gov.pk','pta.gov.pk','sbp.org.pk','fia.gov.pk','nccia.gov.pk','uspis.gov','mcafee.com','karachipolice.gov.pk','sindhpolice.gov.pk','psca.gop.pk','islamabadpolice.gov.pk','geo.tv','thenews.com.pk','arynews.tv','tribune.com.pk','fbi.gov','consumerfinance.gov','occ.gov','ic3.gov','facebook.com','instagram.com','youtube.com','x.com','twitter.com','tiktok.com','reddit.com','bitdefender.com','cyberdaily.au','propakistani.pk','kaspersky.com','f-secure.com','ftc.gov','consumer.ftc.gov','discord.com','support.discord.com','bbb.org','trustpilot.com','getsafeonline.dsa.ee.cy','ladbible.com','scamwatch.gov.au','microsoft.com','google.com','norton.com','malwarebytes.com','bleepingcomputer.com','thehackernews.com','allaboutcookies.org','gridinsoft.com','scam-detector.com'}
 
 def official_service_root(u):
     # Narrow exception for a known official service; not arbitrary publisher homepages.

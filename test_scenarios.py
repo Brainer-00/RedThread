@@ -80,6 +80,20 @@ def run():
     assert 'unordered_package' in topics(rows[0].text) and qs
     assert any(relevance(rows[0],r)==VERIFICATION for r in rows[1:])
     assert not any(reasoning_match(rows[0],r) for r in rows[1:])
+    # Named financial providers and a question about compromise are not interchangeable.
+    jazz=extract_local(Report('C01','Case','Someone claiming to be a JazzCash representative called me and said my account would be blocked immediately unless I shared my OTP. Is this genuine?'))
+    assert any('JazzCash' in q and 'site:jazzcash.com.pk' in q for q,_ in research_queries(jazz,'',True))
+    assert assessment(infer(build([jazz],case_id='C01'))[0],'C01')['status']=='Precaution advised',jazz.tactics
+    jc=extract_local(Report('R01','JazzCash support','JazzCash will never ask for your PIN, OTP or password.','https://www.jazzcash.com.pk/contact-us/'))
+    assert relevance(jazz,jc)==VERIFICATION and source_link(jc.source)
+    ep=extract_local(Report('R02','Easypaisa alert','Easypaisa callers ask for your OTP immediately.','https://news.example.com/ep'))
+    assert relevance(jazz,ep)==BACKGROUND
+    assert 'account_compromise' not in extract_local(Report('C01','Case','Could compromised Discord accounts be involved in a MrBeast giveaway?')).tactics
+    assert 'account_compromise' in extract_local(Report('C01','Case','A compromised Discord account sent a MrBeast giveaway.')).tactics
+    # Generalized brand support must also work for another wallet.
+    easy=extract_local(Report('C01','Case','Easypaisa representative asked me to share my MPIN immediately.'))
+    assert any('site:easypaisa.com.pk' in q for q,_ in research_queries(easy,'',True))
+    assert 'credential_request' in easy.tactics
     print('PASS: 16 diverse cases, novel concepts, privacy, benign notice, real OCR and screenshot-only research.')
 
 if __name__=='__main__': run()

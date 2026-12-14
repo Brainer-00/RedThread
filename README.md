@@ -78,7 +78,7 @@ RedThread/
 └── packages.txt            # Tesseract system dependency for Streamlit Cloud
 ~~~
 
-Topic-aware research selects public concepts and localities, retries missing context, and fetches known public references when appropriate. The graph distinguishes reports selected for reasoning (solid coral), verification sources (dotted teal), background sources (dotted gray), and inferred relations (dashed violet). Verification and background sources are provenance-only unless selected for reasoning. The Reasoning rules tab shows predicate logic, English explanations and executable SPARQL.
+Topic-aware research selects public concepts, recognized financial providers and localities, retries missing context, and fetches known public references when appropriate. The graph distinguishes reports selected for reasoning (solid coral), verification sources (dotted teal), background sources (dotted gray), and inferred relations (dashed violet). Verification and background sources are provenance-only unless selected for reasoning. The Reasoning rules tab shows predicate logic, English explanations and executable SPARQL.
 
 The symbolic engine computes a finite positive-rule closure using 11 SPARQL CONSTRUCT rules. These rules derive shared tactics, warning combinations, reviewed associations, public brand and domain patterns, reputation signals and precautionary recommendations. AI extracts candidate facts and explains rule-derived findings; its final explanation does not insert facts or change the formal result. Source independence and domain specificity remain human-reviewed.
 

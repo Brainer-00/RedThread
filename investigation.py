@@ -9,7 +9,7 @@ from knowledge import Report, N, entity, build, infer, GENERIC_DOMAINS, is_gener
 from sources import search, extract_ai, extract_local, read_public_source, source_link, domain_candidate, campaign_names
 from ai_client import routed_chat, DEFAULT_MODEL, SECOND_MODEL, interpretation
 from vision import read_screenshots
-from case_context import topics, places, TOPIC_TERMS, report_context, retry_queries, verification_targets, public_anchors, official_context
+from case_context import topics, places, TOPIC_TERMS, report_context, retry_queries, verification_targets, public_anchors, official_context, financial_providers, FINANCIAL_PROVIDERS
 import json
 
 PUBLIC_TOPICS = {
@@ -93,6 +93,9 @@ def research_queries(case, domain, community, plan=None):
     if 'benefit_notice' in context:
         result.insert(0,('Pakistan BISP 8171 payment fee fraud advisory site:bisp.gov.pk',False))
         result.insert(1,('Pakistan BISP 8171 fake payment messages advisory',False))
+    if 'banking' in context:
+        for name in reversed(financial_providers(case.text)):
+            result.insert(0,(name+' fraud prevention OTP PIN official support site:'+FINANCIAL_PROVIDERS[name][1],False))
     if domain: result.insert(0,('"'+domain+'" scam reviews complaints',False))
     if community:
         observed=set(case.platforms)|set(local.platforms)
@@ -101,7 +104,7 @@ def research_queries(case, domain, community, plan=None):
         if 'Discord' in observed: result.append((topic+' Discord compromised accounts',False))
         for platform in platforms[:5]:
             result.append((topic+' site:'+SOCIAL_SITES[platform],False))
-    return result[:8]
+    return list(dict.fromkeys(result))[:8]
 
 def plan_research(case,key,model,fallback,emit):
     local=extract_local(Report('query','Query',case.text))
@@ -160,16 +163,19 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
     secondary=(second_key,second_model) if second_key and gem_key else None
     primary=(gem_key,model) if gem_key else None
     notify=lambda message:emit(message)
+    image_read=False
     if images:
         emit('Reading '+str(len(images))+' attached screenshot(s)',stage='evidence')
         try:
             transcript=transcribe(images,gem_key,model,fallback=secondary,notify=notify)
             clean=(clean+'\n\nScreenshot evidence (machine-read; verify against original):\n'+transcript).strip()
+            image_read=True
             emit('Screenshot evidence extracted',stage='evidence')
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError) as exc:
-            if isinstance(exc,ValueError): raise ValueError(str(exc)) from None
-            raise ValueError('Screenshot reading failed. Upload a clearer image or paste the original message.') from None
-    case=extract_local(Report('C01','Submitted evidence',clean,source_kind='Submitted screenshot and text' if images else 'Submitted text'))
+            if not clean.strip():
+                raise ValueError('No readable screenshot evidence. Upload a clearer image or paste the original message.') from None
+            warnings.append('Screenshot could not be read; investigation uses submitted text or website only.')
+    case=extract_local(Report('C01','Submitted evidence',clean,source_kind='Submitted screenshot and text' if image_read else 'Submitted text'))
     if gem_key:
         try:
             case=extract_ai([Report(case.id,case.title,case.text,source_kind=case.source_kind)],gem_key,model,fallback=secondary,notify=notify)[0]
@@ -240,9 +246,10 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
                     warnings.append('A refined public search failed; available sources retained.')
         blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)
-        if not any(report_context(case,r) for r in records):
+        if not any(report_context(case,r) and official_context(r.source) for r in records):
             for title,url in verification_targets(case):
                 if url in seen or not source_link(url,blocked): continue
+                if not official_context(url) and any(report_context(case,r) for r in records): continue
                 candidate=Report('R'+str(len(records)+1).zfill(2),title,'',url)
                 emit('Checking public reference · '+(urlsplit(url).hostname or 'source'),stage='search')
                 try:
@@ -257,7 +264,7 @@ def investigate(story, domain='', fire_key='', gem_key='', model=DEFAULT_MODEL,
             host=(urlsplit(row.source).hostname or '').removeprefix('www.')
             host_counts[host]=host_counts.get(host,0)+1
             row._rank=host_counts[host]
-        records=sorted(records,key=lambda r:(not report_context(case,r) if topics(case.text) or len(public_anchors(case.text))>=2 else False,r._rank))[:14]
+        records=sorted(records,key=lambda r:(not report_context(case,r),not official_context(r.source) if report_context(case,r) else True,r._rank))[:14]
         # Never fetch a case indicator; preserve excerpts if a provider cannot read a page.
         blocked={d for d in case.domains if not is_generic_domain(d)}
         if domain: blocked.add(domain)

@@ -101,6 +101,6 @@ def interpretation(key,model,case,finding,reports,fallback=None,verification_ids
         'Do not assume the user clicked, paid or downloaded. Refer only to supplied source IDs. '
         'If evidence is insufficient, explain the missing information without requesting private identifiers.')
     allowed={r['id'] for r in payload['sources']}
-    result,_=routed_chat(key,model,instruction,json.dumps(payload),max_tokens=850,fallback=fallback,
+    result,_=routed_chat(key,model,instruction,json.dumps(payload),max_tokens=1250,fallback=fallback,
                          json_output=True,validate=lambda value:validate_answer(value,allowed))
     return result

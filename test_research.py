@@ -62,6 +62,14 @@ def test():
         assert generic.id not in note['sources'] and 'parcel delivery' not in note['summary']
         assert 'insufficient' in note['summary'] and 'traffic e-challan' in note['summary']
         if key: assert any('AI explanation unavailable' in w for w in warnings)
+    # A readable text submission survives an unusable screenshot; image-only does not.
+    from investigation import investigate
+    with patch('investigation.transcribe',side_effect=ValueError('unreadable')):
+        rows,_,_,warnings=investigate(STORY,images=[('image/png',b'x')])
+        assert rows[0].source_kind=='Submitted text' and any('Screenshot could not be read' in w for w in warnings)
+        try: investigate('',images=[('image/png',b'x')])
+        except ValueError: pass
+        else: raise AssertionError('Unreadable image must not become evidence')
     print('PASS: actual challan wording, variants, search retry, live-reference recovery, no invented evidence, contextual separation.')
 
 if __name__=='__main__': test()
