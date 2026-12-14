@@ -146,3 +146,5 @@ The tests cover local and international scam scenarios, real OCR, provider failu
 
 Repository branding is maintained in `docs/` and `ui/assets/`, including the reusable [social preview artwork](docs/social-preview.svg).
 
+
+The results dashboard separates retrieved/verification/selected/background report counts from asserted and derived RDF facts. Zero inferred facts is a valid outcome when the evidence does not satisfy a rule; it does not imply that no research was performed or that the case is safe.

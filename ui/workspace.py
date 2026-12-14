@@ -135,7 +135,7 @@ def render():
         default_ids=other if mode=='Example case' else [r.id for r in reports if r.id!=case_id and reasoning_match(case,r)]
         titles={r.id:r.id+' · '+r.title[:38] for r in reports}
         excluded=st.multiselect('Exclude automatically matched reports',default_ids,default=[],key=key+'excluded',format_func=lambda x:titles[x])
-        added=st.multiselect('Include additional background reports',[x for x in other if x not in default_ids],default=[],key=key+'added',format_func=lambda x:titles[x])
+        added=st.multiselect('Include additional verification or background reports',[x for x in other if x not in default_ids],default=[],key=key+'added',format_func=lambda x:titles[x])
         ids=[x for x in other if (x in default_ids and x not in excluded) or x in added]
         st.caption(f'{len(ids)} reports selected for reasoning.')
         active=[r for r in reports if r.id==case_id or r.id in ids]
@@ -166,7 +166,7 @@ def render():
         subjects=[TOPIC_TERMS[t] for t in topics(case.text)]
         if subjects: st.caption('Research context: '+ ' · '.join(subjects))
         elif len(public_anchors(case.text))>=2: st.caption('Exploratory research context: '+' · '.join(public_anchors(case.text)[:4])+' (not a known scam classification)')
-        if not default_ids and verification: st.caption('Topic verification sources were found, but no matching scam pattern is established by them.')
+        if not ids and verification: st.caption('Relevant verification sources were found. They provide context, not proof of a matching scam pattern.')
         if not ids and not verification and len(reports)>1: st.caption('Only background sources were recovered; they do not verify the submitted scenario.')
     st.markdown('**'+finding['status']+'**')
     if mode=='Investigation' and 'Screenshot evidence (machine-read; verify against original):' in case.text:
@@ -211,8 +211,23 @@ def render():
                 if source_link(r.source,blocked): st.link_button('Verify '+r.id+' · '+r.title[:95],r.source)
                 else: st.text(r.id+' · '+r.title)
             st.caption('Additional excerpts and source navigation are available in Sources below.')
-    c1,c2,c3,c4=st.columns(4)
-    c1.metric('Reasoning reports',len(active)-1); c2.metric('Derived facts',len(derived)); c3.metric('Pattern matches',finding['public_matches']); c4.metric('Brand + tactic matches',finding['brand_pattern_matches'])
+    st.markdown('#### Evidence and knowledge summary')
+    a,b,c,d=st.columns(4)
+    a.metric('Reports collected',len(other),help='Public reports retrieved, excluding your submitted case; synthetic reports in Example case.')
+    b.metric('Verification sources',len(verification),help='Relevant context and official guidance, not premises of scam-pattern inference.')
+    c.metric('Reasoning reports',len(ids),help='Reports currently selected for formal reasoning, excluding the submitted case.')
+    d.metric('Background reports',len(background),help='Retrieved but excluded from the current reasoning and verification sets.')
+    st.caption('Collected reports = verification + reasoning + background. The knowledge base also contains your submitted evidence.')
+    st.markdown('#### Formal reasoning results')
+    a,b,c,d=st.columns(4)
+    a.metric('Asserted RDF triples',len(base),help='Knowledge graph statements before inference, including evidence and source provenance.')
+    b.metric('Derived facts',len(derived),help='New RDF triples actually produced by the inference rules.')
+    c.metric('Pattern matches',finding['public_matches'],help='Public reports linked to your case by a shared tactic (R6).')
+    d.metric('Brand + tactic matches',finding['brand_pattern_matches'],help='Public reports sharing both a brand and a tactic with your case (R11).')
+    if not derived:
+        st.caption('No new facts were derived under the current rules. The asserted knowledge and verification sources remain available; zero does not mean the case is safe.')
+    else:
+        st.caption(f"{len(finding['patterns'])} combined warning pattern(s) in the submitted case. Derived facts include relationships and recommendations, not a fraud probability.")
     overview,activity_tab=st.tabs(['Relationship graph','Activity analytics'])
     with overview:
         st.caption(f'{len(ids)} selected for reasoning · {len(verification)} verification · {len(background)} background / excluded. All reports remain visible when the Report filter is enabled.')
@@ -223,6 +238,7 @@ def render():
     with st.container():
         st.markdown('#### Assessment details')
         for p in finding['patterns']: st.text(p)
+        if not finding['patterns']: st.caption('No configured combined warning pattern was established from the submitted evidence.')
         st.caption('Rule-based precaution, not a probability or a finding of fraud. An unresolved case is not necessarily safe.')
         with st.expander('Recommended next steps',expanded=True):
             for i,step in enumerate(finding['next_steps'],1): st.write(str(i)+'. '+step)
@@ -260,7 +276,9 @@ def render():
         if not associations: st.caption('No reviewed association under current rules. Similarity alone is insufficient.')
         for x,y in associations:
             st.text(label(graph,x)+' / '+label(graph,y)); st.json(explain(graph,x,y))
-        st.dataframe([{'Subject':label(graph,x),'Relation':str(p).rsplit('/',1)[-1],'Object':label(graph,y),'Rule':rule} for (x,p,y),rule in sorted(derived.items(),key=lambda item:(case_id not in label(graph,item[0][0]) and case_id not in label(graph,item[0][2]),item[1],str(item[0])))],use_container_width=True,hide_index=True)
+        if derived:
+            st.dataframe([{'Subject':label(graph,x),'Relation':str(p).rsplit('/',1)[-1],'Object':label(graph,y),'Rule':rule} for (x,p,y),rule in sorted(derived.items(),key=lambda item:(case_id not in label(graph,item[0][0]) and case_id not in label(graph,item[0][2]),item[1],str(item[0])))],use_container_width=True,hide_index=True)
+        else: st.info('No inferred relationships or recommendations were produced by the current rules. Asserted source connections are shown in the graph and Knowledge base.')
     with rules:
         st.markdown('#### Formal inference rules')
         st.caption('First-order predicate-logic schemas of the executable RDF/SPARQL rules. Forward chaining applies the rules until no new triples can be derived. Withdrawing evidence recomputes the closure.')
